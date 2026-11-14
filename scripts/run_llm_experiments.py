@@ -77,7 +77,7 @@ def run_explain(n_per_kind: int, model: str, tag: str = ''):
     path = OUT / f'explain_{model.split("/")[-1]}{tag}.jsonl'
     todo = [s for s in sample if s['txn_id'] not in done_ids(path)]
     print(f'explain: {len(sample)} hồ sơ, còn {len(todo)}')
-    client = get_client()
+    client = get_client('claude' if model.startswith('claude') else 'groq')   # thí nghiệm: không chuyển model giữa chừng
     for s in todo:
         case = eng.case(s['txn_id'])
         chunks = ret.retrieve_for_case(eng.retrieval_query(case), rule_ids=[h['rule_id'] for h in case['rule_hits']],
@@ -140,7 +140,7 @@ def run_rulecheck(model: str, per_rule: int, n_clean: int, effort: str):
     schema = {'type': 'object', 'properties': {'violations': {'type': 'array', 'items': {'type': 'string', 'enum': RULE_IDS}}},
               'required': ['violations'], 'additionalProperties': False}
     system = 'Bạn là bộ kiểm tra quy tắc chi tiêu. Áp dụng chính xác các điều kiện được cho. ' + rule_spec(cfg)
-    client = get_client()
+    client = get_client('claude' if model.startswith('claude') else 'groq')   # thí nghiệm: không chuyển model giữa chừng
     for t in todo:
         r = d.loc[t]
         hist = d[(d.cardholder_id == r.cardholder_id) & (d.merchant_norm == r.merchant_norm) & (d.amount > 0)
@@ -198,7 +198,7 @@ def run_agent_compare(model: str):
     path = OUT / f'agent_compare_{model.split("/")[-1]}.jsonl'
     todo = [s for s in sample if s['txn_id'] not in done_ids(path)]
     print(f'agent: {len(sample)} hồ sơ, còn {len(todo)}')
-    client = get_client()
+    client = get_client('claude' if model.startswith('claude') else 'groq')   # thí nghiệm: không chuyển model giữa chừng
     labels = {k: a.label for k, a in ACTIONS.items()}
     for s in todo:
         case = eng.case(s['txn_id'])

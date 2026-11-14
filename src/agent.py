@@ -136,6 +136,7 @@ class InvestigationAgent:
         t0, trace = time.time(), []
         # api_time_s: thời gian Groq xử lý (không gồm thời gian chờ hạn mức) – dùng để so sánh chi phí thời gian
         usage = {'prompt_tokens': 0, 'completion_tokens': 0, 'llm_calls': 0, 'api_time_s': 0.0}
+        served = set()
         self._current_txn = txn_id
         case = self.engine.case(txn_id)
         known_ids = {txn_id}
@@ -153,6 +154,7 @@ class InvestigationAgent:
             usage['completion_tokens'] += getattr(u, 'completion_tokens', 0) or 0
             usage['llm_calls'] += 1
             usage['api_time_s'] += getattr(u, 'total_time', 0) or 0
+            served.add(getattr(resp, 'model', None) or self.model)     # Claude, hoặc Groq khi Claude không dùng được
             return resp.choices[0].message
 
         case_text = json.dumps(llm_view(case), ensure_ascii=False, default=str)
@@ -278,7 +280,7 @@ class InvestigationAgent:
         return {'txn_id': txn_id, 'risk': case['risk'], 'plan': plan, 'trace': trace, 'report': report,
                 'warnings': warnings, 'revisions': revisions, 'n_tool_calls': n_calls,
                 'articles': {c.id: {'title': c.title, 'text': c.text} for c in chunks.values()},
-                'model': self.model, 'latency_s': round(time.time() - t0, 2), 'usage': usage}
+                'model': ', '.join(sorted(served)) or self.model, 'latency_s': round(time.time() - t0, 2), 'usage': usage}
 
     def validate(self, report: dict, case: dict, chunks, evidence_texts=()) -> list[str]:
         """Kiểm chứng bằng code: trích dẫn nguyên văn, số liệu (đối chiếu hồ sơ, quy chế và kết quả tra cứu), mã rule,

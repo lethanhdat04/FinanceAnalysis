@@ -107,7 +107,8 @@ def test_tool_errors_are_returned_to_llm_not_raised(tmp_path):
 
 def test_missing_api_key_gives_clear_error(monkeypatch, tmp_path):
     import src.llm as llm
-    monkeypatch.delenv('GROQ_API_KEY', raising=False)
+    for k in ('GROQ_API_KEY', 'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_PROFILE', 'LLM_PROVIDER'):
+        monkeypatch.delenv(k, raising=False)                # .env thật có thể đã được nạp khi import app
     monkeypatch.setattr(llm, 'ROOT', tmp_path)
     with pytest.raises(RuntimeError, match='GROQ_API_KEY'):
         llm.get_client()

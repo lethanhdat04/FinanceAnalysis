@@ -146,7 +146,8 @@ class Assistant:
     def _chat(self):
         self._trim_history()
         try:
-            return chat(self.client, model=self.model, messages=self.messages, tools=TOOLS, tool_choice='auto', temperature=0.2)
+            return chat(self.client, model=self.model, messages=self.messages, tools=TOOLS, tool_choice='auto', temperature=0.2,
+                        reasoning_effort='medium')
         except RuntimeError:
             raise
         except Exception as e:
@@ -155,7 +156,7 @@ class Assistant:
             self._trim_history(budget=HISTORY_CHARS // 3)       # request quá lớn: chỉ giữ lượt hiện tại rồi thử lại
             try:
                 return chat(self.client, model=self.model, messages=self.messages, tools=TOOLS, tool_choice='auto',
-                            temperature=0.2)
+                            temperature=0.2, reasoning_effort='medium')
             except RuntimeError:
                 raise
             except Exception as e2:

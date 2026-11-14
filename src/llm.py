@@ -1,4 +1,8 @@
-"""Gọi LLM qua Groq: giải thích hồ sơ giao dịch (có trích dẫn quy chế) và phân loại mặt hàng.
+"""Gọi LLM: giải thích hồ sơ giao dịch (có trích dẫn quy chế) và phân loại mặt hàng.
+
+Nhà cung cấp: Claude (Anthropic API) là chính, Groq là dự phòng khi Claude hết credit / bị giới hạn / lỗi
+(src/llm_router.py, mặc định claude-sonnet-5-5). Request vẫn viết theo dạng chat.completions; tên model Groq
+bên dưới là model dự phòng.
 
 Nguyên tắc:
 - LLM chỉ diễn giải kết quả đã có trong hồ sơ; mức rủi ro và vi phạm do code quyết định và được gắn lại sau.
@@ -40,7 +44,15 @@ Chọn nhóm theo mục đích sử dụng của món hàng. Nếu mô tả quá
 
 
 def chat(client, max_wait_s: float | None = None, retries: int = 8, **kw):
-    """Gọi chat.completions.create; khi bị giới hạn tốc độ (429) thì chờ theo retry-after rồi gọi lại.
+    """Gọi LLM theo dạng chat.completions. client là LLMRouter (Claude trước, Groq dự phòng) hoặc client Groq."""
+    from src.llm_router import LLMRouter
+    if isinstance(client, LLMRouter):
+        return client.create(lambda c, **k: _groq_chat(c, max_wait_s, retries, **k), **kw)
+    return _groq_chat(client, max_wait_s, retries, **kw)
+
+
+def _groq_chat(client, max_wait_s: float | None = None, retries: int = 8, **kw):
+    """Gọi Groq; khi bị giới hạn tốc độ (429) thì chờ theo retry-after rồi gọi lại.
     Lỗi "output_parse_failed" (model sinh lời gọi công cụ hỏng, thỉnh thoảng gặp với gpt-oss) được gọi lại tối đa 2 lần."""
     try:
         from groq import BadRequestError, RateLimitError
@@ -63,14 +75,38 @@ def chat(client, max_wait_s: float | None = None, retries: int = 8, **kw):
             parse_retries -= 1
 
 
-def get_client():
+def get_client(provider: str | None = None):
+    """provider: 'auto' (mặc định, LLM_PROVIDER trong .env): Claude trước, Groq khi Claude không dùng được;
+    'claude': chỉ Claude; 'groq': chỉ Groq (dùng khi chạy lại thí nghiệm đã làm với Groq, để không lẫn model)."""
     from dotenv import load_dotenv
-    from groq import Groq
+
+    from src.llm_router import CLAUDE_MODEL, CLAUDE_MODEL_FAST, LLMRouter
 
     load_dotenv(ROOT / '.env')
-    if not os.getenv('GROQ_API_KEY'):
-        raise RuntimeError('Chưa có GROQ_API_KEY. Tạo file .env ở thư mục gốc với dòng: GROQ_API_KEY=gsk_...')
-    return Groq()
+    provider = provider or os.getenv('LLM_PROVIDER', 'auto')
+    if provider not in ('auto', 'claude', 'groq'):
+        raise RuntimeError(f'LLM_PROVIDER không hợp lệ: {provider} (auto | claude | groq)')
+    has_claude = any(os.getenv(k) for k in ('ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_PROFILE'))
+    has_groq = bool(os.getenv('GROQ_API_KEY'))
+    groq = claude = None
+    if provider in ('auto', 'groq') and has_groq:
+        from groq import Groq
+        groq = Groq()
+    if provider == 'groq':
+        if groq is None:
+            raise RuntimeError('Chưa có GROQ_API_KEY. Thêm vào file .env ở thư mục gốc: GROQ_API_KEY=gsk_...')
+        return groq
+    if has_claude:
+        import anthropic
+        claude = anthropic.Anthropic(max_retries=2)
+    if claude is None and groq is None:
+        raise RuntimeError('Chưa có khóa API LLM. Thêm vào file .env ở thư mục gốc: ANTHROPIC_API_KEY=sk-ant-... '
+                           '(và GROQ_API_KEY=gsk_... để dự phòng khi Claude hết credit)')
+    if claude is None and provider == 'claude':
+        raise RuntimeError('Chưa có ANTHROPIC_API_KEY trong file .env')
+    return LLMRouter(claude=claude, groq=groq, claude_model=os.getenv('CLAUDE_MODEL', CLAUDE_MODEL),
+                     claude_model_fast=os.getenv('CLAUDE_MODEL_FAST', CLAUDE_MODEL_FAST),
+                     groq_fast_model=MODEL_FAST, groq_default_model=MODEL_EXPLAIN)
 
 
 def explanation_schema(article_ids: list[str], rule_ids: list[str] = ()) -> dict:
@@ -301,7 +337,7 @@ def explain_case(case: dict, chunks, client=None, model: str = MODEL_EXPLAIN, re
         'raw_explanation': raw,
         'warnings': warnings,
         'retrieved': [c.id for c in chunks],
-        'model': model,
+        'model': getattr(resp, 'model', None) or model,      # model thực sự trả lời (Claude hoặc Groq dự phòng)
         'latency_s': round(time.time() - t0, 2),
         'usage': {'prompt_tokens': getattr(usage, 'prompt_tokens', None),
                   'completion_tokens': getattr(usage, 'completion_tokens', None),
