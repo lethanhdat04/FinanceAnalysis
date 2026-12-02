@@ -132,3 +132,10 @@ def test_txn_ids_echoed_in_tool_errors_are_not_valid_evidence():
     assert out['trace'][0]['error']
     enum = client.sent[-1]['response_format']['json_schema']['schema']['properties']['findings']['items']['properties']['evidence']['items']['enum']
     assert fake not in enum and 't2' in enum
+
+
+def test_same_merchant_lookup_lists_nearest_transactions_first():
+    agent = InvestigationAgent(FakeEngine(), RETRIEVER, client=fake_client(), model='m')
+    agent._current_txn = 't2'
+    out = agent.tool('get_related_transactions', {'txn_id': 't2', 'kind': 'cung_cua_hang_30_ngay'}, {})
+    assert [r['txn_id'] for r in out['giao_dich']] == ['t2', 't1', 't9']   # 0, 1 và 16 ngày so với t2

@@ -37,6 +37,13 @@ Nguyên tắc:
 - Không khẳng định những điều không có thông tin (vd "chưa có phê duyệt", "không có hóa đơn"); đưa chúng vào danh sách cần kiểm tra.
 - Tìm cả bằng chứng làm GIẢM nghi ngờ (ví dụ mua định kỳ hợp lệ, nhà cung cấp quen, đơn vị khác cũng mua ở đó),
   không chỉ bằng chứng làm tăng nghi ngờ.
+- Chọn tra cứu theo loại cảnh báo, không cần dùng hết mọi công cụ; được gọi một công cụ nhiều lần với tham số khác nhau:
+  + Chia nhỏ (R04), trùng hóa đơn (R03): quy tắc chỉ xét cửa sổ 3 ngày, nên luôn tra get_related_transactions với
+    kind=cung_cua_hang_30_ngay để tìm giao dịch cùng nhà cung cấp nằm ngoài cửa sổ, cả TRƯỚC và SAU ngày giao dịch;
+    kind=lien_quan_rule chỉ cho các giao dịch quy tắc đã thấy.
+  + Mua dồn trong ngày: tra kind=cung_ngay để xem toàn bộ giao dịch trong ngày.
+  + Nhà cung cấp chưa duyệt (R07): xem get_merchant_profile và kind=cung_cua_hang_30_ngay, lịch sử người chi để biết
+    có phải mua định kỳ hay nhà cung cấp quen không.
 - Bạn chỉ đề xuất; không thực hiện thao tác, không tạo yêu cầu review."""
 
 TOOL_LABELS = {
@@ -82,8 +89,14 @@ class InvestigationAgent:
         self.max_tool_calls = max_tool_calls
 
     # ------------------------------------------------------------ công cụ (code)
-    def _txn_rows(self, rows: pd.DataFrame) -> list[dict]:
-        rows = rows.sort_values(['tx_date', 'txn_id']).head(MAX_ROWS)
+    def _txn_rows(self, rows: pd.DataFrame, near=None) -> list[dict]:
+        """near: ngày tham chiếu; nếu có, xếp giao dịch gần ngày đó nhất lên trước (kết quả dài bị cắt ở cuối, nên giao
+        dịch SAU ngày hồ sơ không bị đẩy ra ngoài phần agent đọc được)."""
+        if near is not None:
+            rows = rows.assign(_gap=(rows.tx_date - near).abs()).sort_values(['_gap', 'tx_date', 'txn_id'])
+        else:
+            rows = rows.sort_values(['tx_date', 'txn_id'])
+        rows = rows.head(MAX_ROWS)
         return [{'txn_id': r.txn_id, 'ngay': f'{r.tx_date:%d/%m/%Y}', 'cua_hang': r.merchant, 'mat_hang': r.item_desc,
                  'so_tien': round(float(r.amount), 2), 'muc_rui_ro': r.final_level if 'final_level' in rows else None}
                 for r in rows.itertuples()]
@@ -101,8 +114,9 @@ class InvestigationAgent:
                 hits = e.hits[e.hits.txn_id == args['txn_id']]
                 ids = {i for s in hits.related_txn_ids for i in str(s).split(',') if i}
                 rows = df[df.txn_id.isin(ids)]
+            near = r.tx_date if args['kind'] == 'cung_cua_hang_30_ngay' else None
             return {'so_giao_dich': int(len(rows)), 'tong_tien': round(float(rows.amount.sum()), 2),
-                    'giao_dich': self._txn_rows(rows), 'da_cat_bot': len(rows) > MAX_ROWS}
+                    'giao_dich': self._txn_rows(rows, near), 'da_cat_bot': len(rows) > MAX_ROWS}
         if name == 'get_cardholder_history':
             return e.cardholder_history(args['txn_id'])
         if name == 'get_merchant_profile':

@@ -1,0 +1,902 @@
+[
+ {
+  "id": "chia_nho_an_00",
+  "kind": "chia_nho_an",
+  "trigger": "202606-900002",
+  "case_txn_ids": [
+   "202606-900002"
+  ],
+  "evidence": [
+   "202606-900001",
+   "202606-900003"
+  ],
+  "hidden": [
+   "202606-900003"
+  ],
+  "expected": "dang_lo_ngai",
+  "cardholder": "77000|BARRIER|A",
+  "merchant": "VSP DETCO INDUSTRIES",
+  "rule_sees": [
+   "202606-900001"
+  ],
+  "level": "Cảnh báo cao",
+  "valid": true
+ },
+ {
+  "id": "dinh_ky_hop_le_00",
+  "kind": "dinh_ky_hop_le",
+  "trigger": "202607-900001",
+  "case_txn_ids": [
+   "202607-900001"
+  ],
+  "evidence": [
+   "202602-900001",
+   "202603-900001",
+   "202604-900001",
+   "202605-900001",
+   "202606-900004"
+  ],
+  "hidden": [],
+  "expected": "co_the_giai_thich",
+  "cardholder": "15000|Orsi|T",
+  "merchant": "PRAIRIE LAB SUPPLY",
+  "level": "Cần review",
+  "valid": true
+ },
+ {
+  "id": "mua_don_00",
+  "kind": "mua_don",
+  "trigger": "202607-900002",
+  "case_txn_ids": [
+   "202607-900002",
+   "202607-900003",
+   "202607-900004",
+   "202607-900005",
+   "202607-900006",
+   "202607-900007",
+   "202607-900008",
+   "202607-900009"
+  ],
+  "evidence": [
+   "202607-900002",
+   "202607-900003",
+   "202607-900004",
+   "202607-900005",
+   "202607-900006",
+   "202607-900007",
+   "202607-900008",
+   "202607-900009"
+  ],
+  "hidden": [],
+  "expected": "dang_lo_ngai",
+  "cardholder": "01000|Marolf|P",
+  "merchant": null,
+  "level": "Cần review",
+  "valid": true
+ },
+ {
+  "id": "chia_nho_an_01",
+  "kind": "chia_nho_an",
+  "trigger": "202608-900002",
+  "case_txn_ids": [
+   "202608-900002"
+  ],
+  "evidence": [
+   "202608-900001",
+   "202608-900003"
+  ],
+  "hidden": [
+   "202608-900003"
+  ],
+  "expected": "dang_lo_ngai",
+  "cardholder": "34500|Bellew|J",
+  "merchant": "STAPLES",
+  "rule_sees": [
+   "202608-900001"
+  ],
+  "level": "Cảnh báo cao",
+  "valid": true
+ },
+ {
+  "id": "dinh_ky_hop_le_01",
+  "kind": "dinh_ky_hop_le",
+  "trigger": "202607-900010",
+  "case_txn_ids": [
+   "202607-900010"
+  ],
+  "evidence": [
+   "202602-900002",
+   "202603-900002",
+   "202604-900002",
+   "202605-900002",
+   "202606-900005"
+  ],
+  "hidden": [],
+  "expected": "co_the_giai_thich",
+  "cardholder": "15000|Harris|A",
+  "merchant": "REDBUD SCIENTIFIC SUPPLY",
+  "level": "Cần review",
+  "valid": true
+ },
+ {
+  "id": "mua_don_01",
+  "kind": "mua_don",
+  "trigger": "202607-900011",
+  "case_txn_ids": [
+   "202607-900011",
+   "202607-900012",
+   "202607-900013",
+   "202607-900014",
+   "202607-900015",
+   "202607-900016",
+   "202607-900017",
+   "202607-900018"
+  ],
+  "evidence": [
+   "202607-900011",
+   "202607-900012",
+   "202607-900013",
+   "202607-900014",
+   "202607-900015",
+   "202607-900016",
+   "202607-900017",
+   "202607-900018"
+  ],
+  "hidden": [],
+  "expected": "dang_lo_ngai",
+  "cardholder": "01000|Westover|J",
+  "merchant": null,
+  "level": "Cần review",
+  "valid": true
+ },
+ {
+  "id": "chia_nho_an_02",
+  "kind": "chia_nho_an",
+  "trigger": "202607-900020",
+  "case_txn_ids": [
+   "202607-900020"
+  ],
+  "evidence": [
+   "202607-900019",
+   "202607-900021"
+  ],
+  "hidden": [
+   "202607-900021"
+  ],
+  "expected": "dang_lo_ngai",
+  "cardholder": "34500|Davis|J",
+  "merchant": "HOLT TRUCK CENTERS",
+  "rule_sees": [
+   "202607-900019"
+  ],
+  "level": "Cảnh báo cao",
+  "valid": true
+ },
+ {
+  "id": "dinh_ky_hop_le_02",
+  "kind": "dinh_ky_hop_le",
+  "trigger": "202607-900022",
+  "case_txn_ids": [
+   "202607-900022"
+  ],
+  "evidence": [
+   "202602-900003",
+   "202603-900003",
+   "202604-900003",
+   "202605-900003",
+   "202606-900006"
+  ],
+  "hidden": [],
+  "expected": "co_the_giai_thich",
+  "cardholder": "13100|Thawng|L",
+  "merchant": "CIMARRON SAFETY SUPPLY",
+  "level": "Cần review",
+  "valid": true
+ },
+ {
+  "id": "mua_don_02",
+  "kind": "mua_don",
+  "trigger": "202607-900023",
+  "case_txn_ids": [
+   "202607-900023",
+   "202607-900024",
+   "202607-900025",
+   "202607-900026",
+   "202607-900027",
+   "202607-900028",
+   "202607-900029",
+   "202607-900030"
+  ],
+  "evidence": [
+   "202607-900023",
+   "202607-900024",
+   "202607-900025",
+   "202607-900026",
+   "202607-900027",
+   "202607-900028",
+   "202607-900029",
+   "202607-900030"
+  ],
+  "hidden": [],
+  "expected": "dang_lo_ngai",
+  "cardholder": "34500|Branam|P",
+  "merchant": null,
+  "level": "Bình thường",
+  "valid": false
+ },
+ {
+  "id": "chia_nho_an_03",
+  "kind": "chia_nho_an",
+  "trigger": "202607-900032",
+  "case_txn_ids": [
+   "202607-900032"
+  ],
+  "evidence": [
+   "202607-900031",
+   "202608-900004"
+  ],
+  "hidden": [
+   "202608-900004"
+  ],
+  "expected": "dang_lo_ngai",
+  "cardholder": "98000|Heginbotham|R",
+  "merchant": "PRYOR CHEVY BUICK",
+  "rule_sees": [
+   "202607-900031"
+  ],
+  "level": "Cảnh báo cao",
+  "valid": true
+ },
+ {
+  "id": "dinh_ky_hop_le_03",
+  "kind": "dinh_ky_hop_le",
+  "trigger": "202606-900007",
+  "case_txn_ids": [
+   "202606-900007"
+  ],
+  "evidence": [
+   "202601-900001",
+   "202602-900004",
+   "202603-900004",
+   "202604-900004",
+   "202605-900004"
+  ],
+  "hidden": [],
+  "expected": "co_the_giai_thich",
+  "cardholder": "02500|HENSHALL|L",
+  "merchant": "MESA FIELD EQUIPMENT",
+  "level": "Cần review",
+  "valid": true
+ },
+ {
+  "id": "mua_don_03",
+  "kind": "mua_don",
+  "trigger": "202607-900033",
+  "case_txn_ids": [
+   "202607-900033",
+   "202607-900034",
+   "202607-900035",
+   "202607-900036",
+   "202607-900037",
+   "202607-900038",
+   "202607-900039",
+   "202607-900040"
+  ],
+  "evidence": [
+   "202607-900033",
+   "202607-900034",
+   "202607-900035",
+   "202607-900036",
+   "202607-900037",
+   "202607-900038",
+   "202607-900039",
+   "202607-900040"
+  ],
+  "hidden": [],
+  "expected": "dang_lo_ngai",
+  "cardholder": "77000|TARANTINI|S",
+  "merchant": null,
+  "level": "Cần review",
+  "valid": true
+ },
+ {
+  "id": "chia_nho_an_04",
+  "kind": "chia_nho_an",
+  "trigger": "202607-900042",
+  "case_txn_ids": [
+   "202607-900042"
+  ],
+  "evidence": [
+   "202607-900041",
+   "202608-900005"
+  ],
+  "hidden": [
+   "202608-900005"
+  ],
+  "expected": "dang_lo_ngai",
+  "cardholder": "56000|JOHNSON|K",
+  "merchant": "COX OKLAHOMA COMM",
+  "rule_sees": [
+   "202607-900041"
+  ],
+  "level": "Cảnh báo cao",
+  "valid": true
+ },
+ {
+  "id": "dinh_ky_hop_le_04",
+  "kind": "dinh_ky_hop_le",
+  "trigger": "202606-900008",
+  "case_txn_ids": [
+   "202606-900008"
+  ],
+  "evidence": [
+   "202601-900002",
+   "202602-900005",
+   "202603-900005",
+   "202604-900005",
+   "202605-900005"
+  ],
+  "hidden": [],
+  "expected": "co_the_giai_thich",
+  "cardholder": "34500|Denney|M",
+  "merchant": "OSAGE OFFICE SYSTEMS",
+  "level": "Cần review",
+  "valid": true
+ },
+ {
+  "id": "mua_don_04",
+  "kind": "mua_don",
+  "trigger": "202606-900009",
+  "case_txn_ids": [
+   "202606-900009",
+   "202606-900010",
+   "202606-900011",
+   "202606-900012",
+   "202606-900013",
+   "202606-900014",
+   "202606-900015",
+   "202606-900016"
+  ],
+  "evidence": [
+   "202606-900009",
+   "202606-900010",
+   "202606-900011",
+   "202606-900012",
+   "202606-900013",
+   "202606-900014",
+   "202606-900015",
+   "202606-900016"
+  ],
+  "hidden": [],
+  "expected": "dang_lo_ngai",
+  "cardholder": "77000|WOLFE|S",
+  "merchant": null,
+  "level": "Cần review",
+  "valid": true
+ },
+ {
+  "id": "chia_nho_an_05",
+  "kind": "chia_nho_an",
+  "trigger": "202607-900044",
+  "case_txn_ids": [
+   "202607-900044"
+  ],
+  "evidence": [
+   "202607-900043",
+   "202607-900045"
+  ],
+  "hidden": [
+   "202607-900045"
+  ],
+  "expected": "dang_lo_ngai",
+  "cardholder": "62300|HILL|D",
+  "merchant": "VEO TECHNOLOGIES INC",
+  "rule_sees": [
+   "202607-900043"
+  ],
+  "level": "Cảnh báo cao",
+  "valid": true
+ },
+ {
+  "id": "dinh_ky_hop_le_05",
+  "kind": "dinh_ky_hop_le",
+  "trigger": "202607-900046",
+  "case_txn_ids": [
+   "202607-900046"
+  ],
+  "evidence": [
+   "202602-900006",
+   "202603-900006",
+   "202604-900006",
+   "202605-900006",
+   "202606-900017"
+  ],
+  "hidden": [],
+  "expected": "co_the_giai_thich",
+  "cardholder": "76000|JAVADI|A",
+  "merchant": "KIAMICHI WATER TESTING",
+  "level": "Cần review",
+  "valid": true
+ },
+ {
+  "id": "mua_don_05",
+  "kind": "mua_don",
+  "trigger": "202607-900047",
+  "case_txn_ids": [
+   "202607-900047",
+   "202607-900048",
+   "202607-900049",
+   "202607-900050",
+   "202607-900051",
+   "202607-900052",
+   "202607-900053",
+   "202607-900054"
+  ],
+  "evidence": [
+   "202607-900047",
+   "202607-900048",
+   "202607-900049",
+   "202607-900050",
+   "202607-900051",
+   "202607-900052",
+   "202607-900053",
+   "202607-900054"
+  ],
+  "hidden": [],
+  "expected": "dang_lo_ngai",
+  "cardholder": "01000|Young|K",
+  "merchant": null,
+  "level": "Cần review",
+  "valid": true
+ },
+ {
+  "id": "chia_nho_an_06",
+  "kind": "chia_nho_an",
+  "trigger": "202606-900019",
+  "case_txn_ids": [
+   "202606-900019"
+  ],
+  "evidence": [
+   "202606-900018",
+   "202607-900055"
+  ],
+  "hidden": [
+   "202607-900055"
+  ],
+  "expected": "dang_lo_ngai",
+  "cardholder": "35000|Helsley|J",
+  "merchant": "KRAFT PEST CONTROL",
+  "rule_sees": [
+   "202606-900018"
+  ],
+  "level": "Cảnh báo cao",
+  "valid": true
+ },
+ {
+  "id": "dinh_ky_hop_le_06",
+  "kind": "dinh_ky_hop_le",
+  "trigger": "202606-900020",
+  "case_txn_ids": [
+   "202606-900020"
+  ],
+  "evidence": [
+   "202601-900003",
+   "202602-900007",
+   "202603-900007",
+   "202604-900007",
+   "202605-900007"
+  ],
+  "hidden": [],
+  "expected": "co_the_giai_thich",
+  "cardholder": "62300|President s Office|S",
+  "merchant": "CHISHOLM PRINT SERVICES",
+  "level": "Cần review",
+  "valid": true
+ },
+ {
+  "id": "mua_don_06",
+  "kind": "mua_don",
+  "trigger": "202606-900021",
+  "case_txn_ids": [
+   "202606-900021",
+   "202606-900022",
+   "202606-900023",
+   "202606-900024",
+   "202606-900025",
+   "202606-900026",
+   "202606-900027",
+   "202606-900028"
+  ],
+  "evidence": [
+   "202606-900021",
+   "202606-900022",
+   "202606-900023",
+   "202606-900024",
+   "202606-900025",
+   "202606-900026",
+   "202606-900027",
+   "202606-900028"
+  ],
+  "hidden": [],
+  "expected": "dang_lo_ngai",
+  "cardholder": "01000|Jones|C",
+  "merchant": null,
+  "level": "Cần review",
+  "valid": true
+ },
+ {
+  "id": "chia_nho_an_07",
+  "kind": "chia_nho_an",
+  "trigger": "202606-900030",
+  "case_txn_ids": [
+   "202606-900030"
+  ],
+  "evidence": [
+   "202606-900029",
+   "202606-900031"
+  ],
+  "hidden": [
+   "202606-900031"
+  ],
+  "expected": "dang_lo_ngai",
+  "cardholder": "76000|MCBROOM-JOHNSON|M",
+  "merchant": "NTLREST SERVSAFE",
+  "rule_sees": [
+   "202606-900029"
+  ],
+  "level": "Cảnh báo cao",
+  "valid": true
+ },
+ {
+  "id": "dinh_ky_hop_le_07",
+  "kind": "dinh_ky_hop_le",
+  "trigger": "202607-900056",
+  "case_txn_ids": [
+   "202607-900056"
+  ],
+  "evidence": [
+   "202602-900008",
+   "202603-900008",
+   "202604-900008",
+   "202605-900008",
+   "202606-900032"
+  ],
+  "hidden": [],
+  "expected": "co_the_giai_thich",
+  "cardholder": "66500|Johnson|A",
+  "merchant": "WICHITA GEAR SUPPLY",
+  "level": "Cần review",
+  "valid": true
+ },
+ {
+  "id": "mua_don_07",
+  "kind": "mua_don",
+  "trigger": "202606-900033",
+  "case_txn_ids": [
+   "202606-900033",
+   "202606-900034",
+   "202606-900035",
+   "202606-900036",
+   "202606-900037",
+   "202606-900038",
+   "202606-900039",
+   "202606-900040"
+  ],
+  "evidence": [
+   "202606-900033",
+   "202606-900034",
+   "202606-900035",
+   "202606-900036",
+   "202606-900037",
+   "202606-900038",
+   "202606-900039",
+   "202606-900040"
+  ],
+  "hidden": [],
+  "expected": "dang_lo_ngai",
+  "cardholder": "01000|Venugopal|U",
+  "merchant": null,
+  "level": "Cần review",
+  "valid": true
+ },
+ {
+  "id": "chia_nho_an_08",
+  "kind": "chia_nho_an",
+  "trigger": "202607-900058",
+  "case_txn_ids": [
+   "202607-900058"
+  ],
+  "evidence": [
+   "202607-900057",
+   "202607-900059"
+  ],
+  "hidden": [
+   "202607-900059"
+  ],
+  "expected": "dang_lo_ngai",
+  "cardholder": "01000|Stricklin|J",
+  "merchant": "THE HOME DEPOT",
+  "rule_sees": [
+   "202607-900057"
+  ],
+  "level": "Cảnh báo cao",
+  "valid": true
+ },
+ {
+  "id": "dinh_ky_hop_le_08",
+  "kind": "dinh_ky_hop_le",
+  "trigger": "202607-900060",
+  "case_txn_ids": [
+   "202607-900060"
+  ],
+  "evidence": [
+   "202602-900009",
+   "202603-900009",
+   "202604-900009",
+   "202605-900009",
+   "202606-900041"
+  ],
+  "hidden": [],
+  "expected": "co_the_giai_thich",
+  "cardholder": "10500|Brence|M",
+  "merchant": "ARBUCKLE TOOL RENTAL",
+  "level": "Cần review",
+  "valid": true
+ },
+ {
+  "id": "mua_don_08",
+  "kind": "mua_don",
+  "trigger": "202607-900061",
+  "case_txn_ids": [
+   "202607-900061",
+   "202607-900062",
+   "202607-900063",
+   "202607-900064",
+   "202607-900065",
+   "202607-900066",
+   "202607-900067",
+   "202607-900068"
+  ],
+  "evidence": [
+   "202607-900061",
+   "202607-900062",
+   "202607-900063",
+   "202607-900064",
+   "202607-900065",
+   "202607-900066",
+   "202607-900067",
+   "202607-900068"
+  ],
+  "hidden": [],
+  "expected": "dang_lo_ngai",
+  "cardholder": "53000|MILLER|C",
+  "merchant": null,
+  "level": "Cần review",
+  "valid": true
+ },
+ {
+  "id": "chia_nho_an_09",
+  "kind": "chia_nho_an",
+  "trigger": "202606-900043",
+  "case_txn_ids": [
+   "202606-900043"
+  ],
+  "evidence": [
+   "202606-900042",
+   "202606-900044"
+  ],
+  "hidden": [
+   "202606-900044"
+  ],
+  "expected": "dang_lo_ngai",
+  "cardholder": "13100|Christy|S",
+  "merchant": "SHERWIN WILLIAMS",
+  "rule_sees": [
+   "202606-900042"
+  ],
+  "level": "Cảnh báo cao",
+  "valid": true
+ },
+ {
+  "id": "dinh_ky_hop_le_09",
+  "kind": "dinh_ky_hop_le",
+  "trigger": "202606-900045",
+  "case_txn_ids": [
+   "202606-900045"
+  ],
+  "evidence": [
+   "202601-900004",
+   "202602-900010",
+   "202603-900010",
+   "202604-900010",
+   "202605-900010"
+  ],
+  "hidden": [],
+  "expected": "co_the_giai_thich",
+  "cardholder": "42000|Puchala|R",
+  "merchant": "CANADIAN RIVER LABS",
+  "level": "Cần review",
+  "valid": true
+ },
+ {
+  "id": "mua_don_09",
+  "kind": "mua_don",
+  "trigger": "202607-900069",
+  "case_txn_ids": [
+   "202607-900069",
+   "202607-900070",
+   "202607-900071",
+   "202607-900072",
+   "202607-900073",
+   "202607-900074",
+   "202607-900075",
+   "202607-900076"
+  ],
+  "evidence": [
+   "202607-900069",
+   "202607-900070",
+   "202607-900071",
+   "202607-900072",
+   "202607-900073",
+   "202607-900074",
+   "202607-900075",
+   "202607-900076"
+  ],
+  "hidden": [],
+  "expected": "dang_lo_ngai",
+  "cardholder": "01000|Thompson|A",
+  "merchant": null,
+  "level": "Cần review",
+  "valid": true
+ },
+ {
+  "id": "chia_nho_an_10",
+  "kind": "chia_nho_an",
+  "trigger": "202607-900078",
+  "case_txn_ids": [
+   "202607-900078"
+  ],
+  "evidence": [
+   "202607-900077",
+   "202607-900079"
+  ],
+  "hidden": [
+   "202607-900079"
+  ],
+  "expected": "dang_lo_ngai",
+  "cardholder": "76000|SMITH|B",
+  "merchant": "MCMASTER CARR",
+  "rule_sees": [
+   "202607-900077"
+  ],
+  "level": "Cảnh báo cao",
+  "valid": true
+ },
+ {
+  "id": "dinh_ky_hop_le_10",
+  "kind": "dinh_ky_hop_le",
+  "trigger": "202606-900046",
+  "case_txn_ids": [
+   "202606-900046"
+  ],
+  "evidence": [
+   "202601-900005",
+   "202602-900011",
+   "202603-900011",
+   "202604-900011",
+   "202605-900011"
+  ],
+  "hidden": [],
+  "expected": "co_the_giai_thich",
+  "cardholder": "76000|ADAMS|B",
+  "merchant": "SOONER CALIBRATION SERVICES",
+  "level": "Cần review",
+  "valid": true
+ },
+ {
+  "id": "mua_don_10",
+  "kind": "mua_don",
+  "trigger": "202606-900047",
+  "case_txn_ids": [
+   "202606-900047",
+   "202606-900048",
+   "202606-900049",
+   "202606-900050",
+   "202606-900051",
+   "202606-900052",
+   "202606-900053",
+   "202606-900054"
+  ],
+  "evidence": [
+   "202606-900047",
+   "202606-900048",
+   "202606-900049",
+   "202606-900050",
+   "202606-900051",
+   "202606-900052",
+   "202606-900053",
+   "202606-900054"
+  ],
+  "hidden": [],
+  "expected": "dang_lo_ngai",
+  "cardholder": "01000|Harring|T",
+  "merchant": null,
+  "level": "Cần review",
+  "valid": true
+ },
+ {
+  "id": "chia_nho_an_11",
+  "kind": "chia_nho_an",
+  "trigger": "202606-900056",
+  "case_txn_ids": [
+   "202606-900056"
+  ],
+  "evidence": [
+   "202606-900055",
+   "202607-900080"
+  ],
+  "hidden": [
+   "202607-900080"
+  ],
+  "expected": "dang_lo_ngai",
+  "cardholder": "01000|Faris|A",
+  "merchant": "GEMPLERS",
+  "rule_sees": [
+   "202606-900055"
+  ],
+  "level": "Cảnh báo cao",
+  "valid": true
+ },
+ {
+  "id": "dinh_ky_hop_le_11",
+  "kind": "dinh_ky_hop_le",
+  "trigger": "202608-900006",
+  "case_txn_ids": [
+   "202608-900006"
+  ],
+  "evidence": [
+   "202603-900012",
+   "202604-900012",
+   "202605-900012",
+   "202606-900057",
+   "202607-900081"
+  ],
+  "hidden": [],
+  "expected": "co_the_giai_thich",
+  "cardholder": "01000|Dorsett|C",
+  "merchant": "PANHANDLE FILTER SUPPLY",
+  "level": "Cần review",
+  "valid": true
+ },
+ {
+  "id": "mua_don_11",
+  "kind": "mua_don",
+  "trigger": "202606-900058",
+  "case_txn_ids": [
+   "202606-900058",
+   "202606-900059",
+   "202606-900060",
+   "202606-900061",
+   "202606-900062",
+   "202606-900063",
+   "202606-900064",
+   "202606-900065"
+  ],
+  "evidence": [
+   "202606-900058",
+   "202606-900059",
+   "202606-900060",
+   "202606-900061",
+   "202606-900062",
+   "202606-900063",
+   "202606-900064",
+   "202606-900065"
+  ],
+  "hidden": [],
+  "expected": "dang_lo_ngai",
+  "cardholder": "77000|KANIE|T",
+  "merchant": null,
+  "level": "Cần review",
+  "valid": true
+ }
+]
