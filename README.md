@@ -22,11 +22,11 @@ graph LR
     clean --> clf[Expense classifier<br>TF-IDF + linear model]
     clean --> rules[Rule engine<br>R01–R09, TOML thresholds]
     clean --> anom[Isolation Forest<br>transaction + cardholder×day]
-    clf --> risk[Risk level]
-    rules --> risk
+    rules --> risk[Risk level]
     anom --> risk
     risk --> cases[(PostgreSQL<br>39k review cases)]
     cases --> explain[LLM explanation<br>RAG over spending policy]
+    clf -->|group of unlabeled<br>Amazon / general retail| explain
     cases --> agent[Investigation agent<br>plan → ≤8 read-only tools]
     explain --> verify{Code verification<br>quotes, numbers, rule IDs}
     agent --> verify
@@ -75,15 +75,18 @@ All numbers come from the notebooks in `notebooks/` and can be reproduced.
 
 ## Tech stack
 
-Python 3.13 · pandas · scikit-learn · SHAP · fastembed (ONNX) · rank-bm25 · Groq (gpt-oss-20b / 120b) ·
-FastAPI · SQLAlchemy 2 · PostgreSQL 17 · React + Vite + TypeScript · pytest (77 tests)
+Python 3.13 · pandas · scikit-learn · SHAP · fastembed (ONNX) · rank-bm25 · Claude Sonnet 5.5 (Groq gpt-oss as fallback) ·
+FastAPI · SQLAlchemy 2 · PostgreSQL 17 · React + Vite + TypeScript · pytest (95 tests)
 
 ## Run it
 
 ```bash
 python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
-copy .env.example .env                      # add GROQ_API_KEY (free tier is enough)
+copy .env.example .env                      # add ANTHROPIC_API_KEY (and GROQ_API_KEY as fallback)
+
+# models/ is not committed: train the classifier and the anomaly models first
+.venv\Scripts\python -m jupyter nbconvert --to notebook --execute --inplace notebooks\02_classification.ipynb notebooks\04_anomaly.ipynb
 
 docker compose up -d                        # PostgreSQL on port 5433
 .venv\Scripts\python scripts\load_db.py     # rules + models over all data, ~2 minutes
@@ -92,8 +95,8 @@ docker compose up -d                        # PostgreSQL on port 5433
 cd web && npm install && npm run dev        # http://localhost:5173
 ```
 
-The models in `models/` are not committed; generate them by running `notebooks/02_classification.ipynb` and `04_anomaly.ipynb`.
-Tests: `.venv\Scripts\python -m pytest tests -q`.
+The first API start downloads the MiniLM embedding model (~90 MB, cached by fastembed afterwards), so it needs internet once.
+Tests: `.venv\Scripts\python -m pytest tests -q` (in-memory SQLite and fake LLM clients: no database or API key needed).
 
 ## Repository layout
 
@@ -104,7 +107,7 @@ web/        React review UI
 notebooks/  01 EDA → 08 feedback: every reported number comes from here
 config/     rule thresholds and feedback parameters
 data/       raw public data, spending policy, evaluation sets, recorded LLM runs
-tests/      77 tests (rules, anomaly, LLM verification, agent, API, feedback)
+tests/      95 tests (rules, anomaly, LLM verification, agent, API, feedback)
 ```
 
 ## Limitations

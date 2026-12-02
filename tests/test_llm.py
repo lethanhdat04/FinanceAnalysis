@@ -59,7 +59,7 @@ def test_validation_drops_fabricated_quotes_and_unknown_rules():
 def test_explain_case_keeps_risk_from_code_and_limits_citations_to_retrieved():
     chunks = [c for c in CHUNKS if c.id in ('D05', 'D26')]
     llm_json = json.dumps({'summary': 'Rủi ro thấp', 'reasons': [], 'items_to_verify': [], 'next_steps': [],
-                           'citations': [{'article_id': 'D05', 'quote': 'Nghiêm cấm việc chia một khoản mua sắm'}]})
+                           'citations': [{'article_id': 'D05', 'quote': 'Nghiêm cấm việc chia một khoản mua sắm thành nhiều giao dịch nhỏ hơn hạn mức để tránh phê duyệt'}]})
     client = fake_client(llm_json)
     out = explain_case(CASE, chunks, client=client)
     assert out['risk']['final_level'] == 'Cảnh báo cao'
@@ -158,6 +158,16 @@ def test_quote_must_start_at_a_clause_boundary_and_not_be_too_short():
     assert quote_ok('Người phê duyệt không được tự phê duyệt khoản chi của chính mình.', d06)
     assert not quote_ok('được tự phê duyệt khoản chi của chính mình', d06)     # cắt bỏ "không" -> đảo nghĩa
     assert not quote_ok('phê duyệt', d06)
+
+
+def test_quote_must_end_at_a_sentence_boundary():
+    from src.llm import quote_ok
+    text = ('1. Hạn mức cho mỗi giao dịch thanh toán bằng thẻ mua sắm là 5.000 USD.\n'
+            '2. Không thanh toán chi phí ăn uống cá nhân hằng ngày của người chi, trừ khi phát sinh trong chuyến công tác.')
+    assert quote_ok('Không thanh toán chi phí ăn uống cá nhân hằng ngày của người chi, trừ khi phát sinh trong chuyến công tác.', text)
+    assert not quote_ok('Không thanh toán chi phí ăn uống cá nhân hằng ngày của người chi', text)   # bỏ ngoại lệ "trừ khi"
+    assert not quote_ok('Hạn mức cho mỗi giao dịch thanh toán bằng thẻ mua sắm là 5', text)          # cắt giữa "5.000"
+    assert quote_ok('Hạn mức cho mỗi giao dịch thanh toán bằng thẻ mua sắm là 5.000 USD', text)
 
 
 def test_rule_reason_without_ref_and_unknown_rule_mentions_are_flagged():

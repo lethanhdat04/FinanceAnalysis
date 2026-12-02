@@ -129,8 +129,11 @@ class InvestigationAgent:
 
     # ------------------------------------------------------------ chạy agent
     def run(self, txn_id: str, allowed_actions: list[str], action_labels: dict[str, str] | None = None,
-            on_event=None) -> dict:
-        """on_event(kind, data): báo tiến độ (plan, step, report) để giao diện hiển thị trong lúc chạy."""
+            on_event=None, case_txn_ids: list[str] | None = None, level: str | None = None,
+            calibrations: list[str] = ()) -> dict:
+        """on_event(kind, data): báo tiến độ (plan, step, report) để giao diện hiển thị trong lúc chạy.
+        case_txn_ids / level / calibrations: điều tra cả hồ sơ trong ứng dụng (vi phạm của mọi giao dịch, mức đã hiệu
+        chỉnh, xem CaseEngine.case_for); bỏ trống thì điều tra riêng giao dịch txn_id (thí nghiệm)."""
         emit = on_event or (lambda kind, data: None)
         self.client = self.client or get_client()
         t0, trace = time.time(), []
@@ -138,8 +141,8 @@ class InvestigationAgent:
         usage = {'prompt_tokens': 0, 'completion_tokens': 0, 'llm_calls': 0, 'api_time_s': 0.0}
         served = set()
         self._current_txn = txn_id
-        case = self.engine.case(txn_id)
-        known_ids = {txn_id}
+        case = self.engine.case_for(case_txn_ids, level, calibrations) if case_txn_ids else self.engine.case(txn_id)
+        known_ids = {txn_id} | set(case_txn_ids or [])
         if case['anomaly'].get('burst_day'):
             known_ids |= set(case['anomaly']['burst_day']['txn_ids'])
         for h in case['rule_hits']:
@@ -207,8 +210,10 @@ class InvestigationAgent:
                 except Exception as ex:                    # lỗi công cụ trả lại cho agent
                     result = {'error': str(ex)}
                 text = json.dumps(result, ensure_ascii=False, default=str)
-                # chỉ mã giao dịch nằm trong phần kết quả đưa cho LLM (kết quả dài bị cắt ở TOOL_RESULT_CHARS)
-                known_ids |= {a or b for a, b in TXN_ID.findall(text[:TOOL_RESULT_CHARS])}
+                # chỉ mã giao dịch nằm trong phần kết quả đưa cho LLM (kết quả dài bị cắt ở TOOL_RESULT_CHARS), và chỉ từ
+                # lần gọi thành công: thông báo lỗi lặp lại mã agent tự đưa vào ("Không tìm thấy giao dịch X")
+                if not (isinstance(result, dict) and 'error' in result):
+                    known_ids |= {a or b for a, b in TXN_ID.findall(text[:TOOL_RESULT_CHARS])}
                 trace.append({'step': n_calls, 'tool': c.function.name, 'label': TOOL_LABELS.get(c.function.name, c.function.name),
                               'args': args, 'result_preview': text[:300], 'error': result.get('error') if isinstance(result, dict) else None,
                               'seconds': round(time.time() - s0, 2)})

@@ -119,3 +119,4 @@ def test_investigate_needs_services_and_review_from_draft(client):
     d = client.get('/api/cases/T|t1/detail').json()
     assert d['review_requests'][0]['source'] == 'agent'
     assert client.post('/api/cases/T|t1/review-requests', json={**body, 'route_to': 'ai_do'}).status_code == 422
+    assert client.post('/api/cases/T|t1/review-requests', json={**body, 'txn_id': 'khong-thuoc-ho-so'}).status_code == 422

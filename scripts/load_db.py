@@ -18,9 +18,11 @@ from pathlib import Path
 
 import pandas as pd
 from sqlalchemy import func, insert, select
+from sqlalchemy.orm import Session
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+from app.calibration import CalibrationService  # noqa: E402
 from app.db import Base, engine  # noqa: E402
 from app.models import AuditLog, Calibration, Case, Decision, Explanation, ReviewRequest, RuleHit, Transaction  # noqa: E402
 from app.services import SIMULATED_ACTION  # noqa: E402
@@ -153,6 +155,11 @@ def main():
         if snap:
             for name, (k, total) in restore(conn, snap, set(cases['id'])).items():
                 print(f'  giữ lại {name}: {k}/{total}')
+            # hồ sơ vừa nạp mang mức gốc; áp lại các hiệu chỉnh còn "đang áp dụng" để trạng thái hiệu chỉnh và mức khớp nhau
+            with Session(bind=conn) as s:
+                changed = CalibrationService(eng).relevel(s, 'he_thong')
+                s.flush()
+            print(f'  áp lại hiệu chỉnh đang áp dụng: {len(changed)} hồ sơ đổi mức')
     print(f'Ghi vào {engine.url.render_as_string(hide_password=True)}: {time.time() - t0:.0f} giây')
     print(cases.groupby(['kind', 'level']).size().to_string())
 

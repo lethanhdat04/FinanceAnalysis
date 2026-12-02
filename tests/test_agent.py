@@ -120,3 +120,15 @@ def test_evidence_is_limited_to_the_part_of_tool_results_the_llm_saw(monkeypatch
     InvestigationAgent(FakeEngine(), RETRIEVER, client=client, model='m').run('t2', ['chuyen_phe_duyet'])
     enum = client.sent[-1]['response_format']['json_schema']['schema']['properties']['findings']['items']['properties']['evidence']['items']['enum']
     assert 't9' not in enum and 't2' in enum
+
+
+def test_txn_ids_echoed_in_tool_errors_are_not_valid_evidence():
+    fake = '202608-999999'                                            # mã agent tự bịa, công cụ báo không tìm thấy
+    client = fake_client(json.dumps({'plan': []}),
+                         NS(content='', tool_calls=[tool_call('get_related_transactions',
+                                                              {'txn_id': fake, 'kind': 'cung_ngay'}, 'c1')]),
+                         'XONG', report(D05_QUOTE, ['t2']))
+    out = InvestigationAgent(FakeEngine(), RETRIEVER, client=client, model='m').run('t2', ['chuyen_phe_duyet'])
+    assert out['trace'][0]['error']
+    enum = client.sent[-1]['response_format']['json_schema']['schema']['properties']['findings']['items']['properties']['evidence']['items']['enum']
+    assert fake not in enum and 't2' in enum

@@ -36,7 +36,9 @@ Yêu cầu:
 8. Khi nêu số liệu, giữ nguyên các con số đi cùng nhau trong CÙNG một thông báo hoặc trường dữ liệu; không ghép số tiền của
    trường này với tỷ lệ phần trăm của trường khác.
 9. Không khẳng định những điều hồ sơ không có thông tin (ví dụ "không có phê duyệt", "không có hóa đơn");
-   thay vào đó đưa chúng vào danh sách cần kiểm tra."""
+   thay vào đó đưa chúng vào danh sách cần kiểm tra.
+10. Mức rủi ro là "risk.final_level" (mức của cả hồ sơ). Hồ sơ cụm mua dồn gồm nhiều giao dịch: mỗi vi phạm ghi "txn_id" của
+   giao dịch vi phạm. Nếu có "risk.calibrations", mức đã được hạ theo hiệu chỉnh do quản lý duyệt; nêu rõ điều này."""
 
 SYSTEM_CLASSIFY = """Bạn phân loại mặt hàng mua bằng thẻ mua sắm của cơ quan nhà nước và trường đại học vào nhóm chi phí.
 Mô tả mặt hàng thường bị cắt ngắn (khoảng 26 ký tự), có thể gồm nhiều món ngăn bởi "|".
@@ -70,9 +72,10 @@ def _groq_chat(client, max_wait_s: float | None = None, retries: int = 8, **kw):
                 raise RuntimeError(f'Hết hạn mức Groq (cần chờ {wait:.0f} giây): {e}') from e
             time.sleep(wait + 1)
         except BadRequestError as e:
-            if 'output_parse_failed' not in str(e) or parse_retries == 0:
+            if 'output_parse_failed' not in str(e) or parse_retries == 0 or attempt == retries - 1:
                 raise
             parse_retries -= 1
+    raise RuntimeError(f'Groq không trả lời sau {retries} lần thử')     # không trả None cho nơi gọi
 
 
 def get_client(provider: str | None = None):
@@ -142,16 +145,20 @@ MIN_QUOTE_WORDS = 4
 QUOTE_START = '.:;,!?)-'   # câu trích phải bắt đầu ở đầu điều khoản, đầu câu hoặc sau dấu ngắt
 
 
+QUOTE_END = re.compile(r'[.;:!?](\s|$)')    # câu trích phải hết câu; dấu chấm trong "5.000" không tính
+
+
 def quote_ok(quote: str, article_text: str) -> bool:
-    """Câu trích hợp lệ: nguyên văn, ≥ 4 từ, và bắt đầu ở ranh giới câu/vế trong điều khoản. Chặn kiểu cắt ghép đảo
-    nghĩa như lấy "được phép chi ..." từ "không được phép chi ..."."""
+    """Câu trích hợp lệ: nguyên văn, ≥ 4 từ, bắt đầu ở ranh giới câu/vế và kết thúc ở cuối câu trong điều khoản. Chặn
+    kiểu cắt ghép đảo nghĩa: lấy "được phép chi ..." từ "không được phép chi ...", hoặc bỏ mệnh đề ngoại lệ
+    ", trừ khi ..." ở cuối câu."""
     q, t = _norm(quote), _norm(article_text)
     if len(q.split()) < MIN_QUOTE_WORDS:
         return False
     i = t.find(q)
     while i != -1:
-        before = t[:i].rstrip()
-        if not before or before[-1] in QUOTE_START:
+        before, after = t[:i].rstrip(), t[i + len(q):].lstrip(' "“”')
+        if (not before or before[-1] in QUOTE_START) and (not after or QUOTE_END.match(after)):
             return True
         i = t.find(q, i + 1)
     return False

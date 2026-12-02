@@ -109,8 +109,10 @@ class InvestigationJobs:
     def running(self, case_id: str) -> str | None:
         return next((j['id'] for j in self.jobs.values() if j['case_id'] == case_id and j['status'] == 'dang_chay'), None)
 
-    def start(self, services_, case_id: str, txn_id: str, allowed: list[str], labels: dict, user: str) -> tuple[str, bool]:
-        """Trả về (job_id, có phải job mới). Mỗi hồ sơ chỉ có một job đang chạy; giữ tối đa MAX_FINISHED job đã xong."""
+    def start(self, services_, case_id: str, txn_ids: list[str], allowed: list[str], labels: dict, user: str,
+              level: str | None = None, calibrations: list[str] = ()) -> tuple[str, bool]:
+        """Trả về (job_id, có phải job mới). Mỗi hồ sơ chỉ có một job đang chạy; giữ tối đa MAX_FINISHED job đã xong.
+        txn_ids: mọi giao dịch của hồ sơ; level: mức hồ sơ đã tính hiệu chỉnh (xem CaseEngine.case_for)."""
         from src.agent import InvestigationAgent
         with self._lock:
             existing = self.running(case_id)
@@ -135,7 +137,8 @@ class InvestigationJobs:
         def work():
             try:
                 agent = InvestigationAgent(services_.engine, services_.retriever, decisions_fn=past_decisions)
-                out = agent.run(txn_id, allowed, labels, on_event=on_event)
+                out = agent.run(services_.engine.representative(txn_ids), allowed, labels, on_event=on_event,
+                                case_txn_ids=txn_ids, level=level, calibrations=calibrations)
                 with SessionLocal() as s:
                     s.add(Explanation(case_id=case_id, kind='dieu_tra', model=out['model'], payload=out))
                     s.add(AuditLog(case_id=case_id, user=user, action='agent_dieu_tra',

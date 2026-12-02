@@ -19,6 +19,7 @@ from src.rules import RULE_NAMES, load_reference, risk_level, run_rules
 ROOT = Path(__file__).resolve().parents[1]
 MODELS = ROOT / 'models'
 AMAZON = r'AMAZON|AMZN'
+SEVERITY_RANK = {'Cao': 3, 'Trung bình': 2, 'Thấp': 1}
 
 # Đặc trưng bất thường -> loại tín hiệu (dùng để truy xuất điều quy chế liên quan)
 SIGNAL_OF = {
@@ -153,6 +154,35 @@ class CaseEngine:
             'budget': self.budget(r['agency_id'], r['expense_group'], r['month']),
             'risk': {'rule_level': r['rule_level'], 'final_level': r['final_level']},
         }
+
+    def representative(self, txn_ids: list[str]) -> str:
+        """Giao dịch đại diện của hồ sơ nhiều giao dịch: vi phạm nặng nhất, rồi tổng mức vi phạm, rồi số tiền lớn nhất.
+        Xếp theo mức nặng nhất trước để hai vi phạm Trung bình không thắng một vi phạm Cao."""
+        def key(t):
+            sev = [SEVERITY_RANK[x] for x in self.hits_by_txn.get_group(t)['severity']] \
+                if t in self.hits_by_txn.groups else []
+            return max(sev, default=0), sum(sev), float(self.row(t)['amount'])
+        return max(txn_ids, key=key)
+
+    def case_for(self, txn_ids: list[str], level: str | None = None, calibrations: list[str] = ()) -> dict:
+        """Hồ sơ cho một hồ sơ xử lý (một giao dịch hoặc cụm mua dồn): phân tích chi tiết của giao dịch đại diện, cộng vi
+        phạm của các giao dịch còn lại trong hồ sơ (ghi kèm txn_id) để phần giải thích không bỏ sót vi phạm nằm ở giao dịch
+        khác. level là mức của hồ sơ trong cơ sở dữ liệu (cao nhất trong các giao dịch, đã tính các hiệu chỉnh quản lý đã
+        duyệt), thay cho mức gốc của riêng giao dịch đại diện."""
+        c = self.case(self.representative(txn_ids))
+        if len(txn_ids) > 1:
+            for h in c['rule_hits']:
+                h['txn_id'] = c['txn_id']
+            for t in txn_ids:
+                if t != c['txn_id'] and t in self.hits_by_txn.groups:
+                    c['rule_hits'] += [{'rule_id': h.rule_id, 'rule_name': RULE_NAMES[h.rule_id], 'severity': h.severity,
+                                        'message': h.message, 'related_txn_ids': h.related_txn_ids or '', 'txn_id': t}
+                                       for h in self.hits_by_txn.get_group(t).itertuples()]
+        if level:
+            c['risk'] = {**c['risk'], 'final_level': level}
+        if calibrations:
+            c['risk']['calibrations'] = list(calibrations)     # vì sao mức thấp hơn mức mà vi phạm gợi ra
+        return c
 
     def retrieval_query(self, case: dict) -> str:
         parts = [case['expense_group']['name'], case['transaction']['item_desc']]

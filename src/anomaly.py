@@ -297,7 +297,10 @@ def build_day_features(df: pd.DataFrame) -> pd.DataFrame:
 def describe_day(r: pd.Series) -> str:
     """Câu giải thích tiếng Việt cho một ngày mua dồn dập."""
     p = np.exp(-r['poisson_surprise'])
-    prob = f'xác suất xảy ra ngẫu nhiên khoảng 1/{1 / p:,.0f}' if p > 0 and 1 / p < 1e7 else 'gần như không thể xảy ra ngẫu nhiên'
+    # p tính theo mô hình Poisson với nhịp mua thường ngày của chính người này; số giao dịch thật dao động mạnh hơn Poisson
+    # nên đây là mức hiếm tương đối, không phải xác suất chính xác
+    prob = (f'theo nhịp mua thường ngày, mức hiếm khoảng 1/{1 / p:,.0f}' if p > 0 and 1 / p < 1e7
+            else 'theo nhịp mua thường ngày, rất hiếm gặp')
     return (f"Người chi có {int(r['n'])} giao dịch tại {int(r['n_merch'])} cửa hàng trong ngày "
             f"{r['tx_date']:%d/%m/%Y}, trong khi trung bình chỉ {r['mean_n']:.1f} giao dịch mỗi ngày có mua ({prob}); "
             f"tổng ${r['total']:,.2f}, gấp {r['total'] / r['mean_total']:.1f} lần tổng tiền một ngày thường gặp.")

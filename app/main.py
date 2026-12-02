@@ -48,6 +48,11 @@ def get_case(s: Session, case_id: str) -> Case:
     return case
 
 
+def case_txn_ids(s: Session, case_id: str) -> list[str]:
+    return list(s.execute(select(Transaction.txn_id).where(Transaction.case_id == case_id)
+                          .order_by(Transaction.tx_date, Transaction.txn_id)).scalars())
+
+
 def case_row(c: Case) -> dict:
     return {'id': c.id, 'kind': c.kind, 'cardholder_id': c.cardholder_id, 'agency': c.agency,
             'tx_date': c.tx_date.isoformat(), 'month': c.month, 'n_txn': c.n_txn, 'total_amount': c.total_amount,
@@ -126,8 +131,8 @@ def case_detail(case_id: str, role: str = 'ke_toan', s: Session = Depends(get_se
                                                  'related_txn_ids': h.related_txn_ids})
     analysis, calibrations = None, []
     if services.ready and txns:
-        analysis = services.engine.case(representative_txn(txns, hits_by))
         calibrations = services.calibration.for_case(s, ids)
+        analysis = services.engine.case_for(ids, case.level, [c['text'] for c in calibrations])
     expl = s.execute(select(Explanation).where(Explanation.case_id == case_id)
                      .order_by(Explanation.id.desc())).scalars().all()
     decisions = s.execute(select(Decision).where(Decision.case_id == case_id).order_by(Decision.id)).scalars().all()
@@ -152,12 +157,6 @@ def case_detail(case_id: str, role: str = 'ke_toan', s: Session = Depends(get_se
     }
 
 
-def representative_txn(txns, hits_by) -> str:
-    """Giao dịch đại diện của hồ sơ: nhiều vi phạm mức Cao nhất, rồi số tiền lớn nhất."""
-    sev = {'Cao': 3, 'Trung bình': 2, 'Thấp': 1}
-    return max(txns, key=lambda t: (sum(sev[h['severity']] for h in hits_by.get(t.txn_id, [])), t.amount)).txn_id
-
-
 class ExplainIn(BaseModel):
     force: bool = False
     user: str = 'ke_toan_1'
@@ -172,11 +171,8 @@ def explain(case_id: str, body: ExplainIn, s: Session = Depends(get_session), sv
                            .order_by(Explanation.id.desc())).scalars().first()
         if cached:
             return {'cached': True, **cached.payload}
-    txns = s.execute(select(Transaction).where(Transaction.case_id == case_id)).scalars().all()
-    hits_by = {}
-    for h in s.execute(select(RuleHit).where(RuleHit.txn_id.in_([t.txn_id for t in txns]))).scalars():
-        hits_by.setdefault(h.txn_id, []).append({'severity': h.severity})
-    c = svc.engine.case(representative_txn(txns, hits_by))
+    ids = case_txn_ids(s, case_id)
+    c = svc.engine.case_for(ids, case.level, [x['text'] for x in svc.calibration.for_case(s, ids)])
     chunks = svc.retriever.retrieve_for_case(svc.engine.retrieval_query(c), rule_ids=[h['rule_id'] for h in c['rule_hits']],
                                              signals=c['anomaly']['signals'], groups=[c['expense_group']['group']])
     s.commit()          # trả kết nối về pool trong lúc chờ LLM (có thể mất nhiều phút khi bị giới hạn tốc độ)
@@ -280,15 +276,13 @@ def investigate(case_id: str, body: InvestigateIn, s: Session = Depends(get_sess
     running = jobs.running(case_id)
     if running:
         return {'job_id': running}
-    txns = s.execute(select(Transaction).where(Transaction.case_id == case_id)).scalars().all()
-    hits_by = {}
-    for h in s.execute(select(RuleHit).where(RuleHit.txn_id.in_([t.txn_id for t in txns]))).scalars():
-        hits_by.setdefault(h.txn_id, []).append({'severity': h.severity})
+    ids = case_txn_ids(s, case_id)
+    notes = [x['text'] for x in svc.calibration.for_case(s, ids)]
     # Agent đề xuất HƯỚNG KẾT LUẬN: các thao tác của bước "Đang review" (Điều 6: cảnh báo cao không được Chấp nhận)
     allowed = [k for k, a in ACTIONS.items() if a.from_status == 'Đang review' and a.role == 'ke_toan'
                and not (k == 'chap_nhan' and case.level == 'Cảnh báo cao')]
     labels = {k: a.label for k, a in ACTIONS.items()}
-    job_id, new = jobs.start(svc, case_id, representative_txn(txns, hits_by), allowed, labels, body.user)
+    job_id, new = jobs.start(svc, case_id, ids, allowed, labels, body.user, level=case.level, calibrations=notes)
     if new:
         s.add(AuditLog(case_id=case_id, user=body.user, action='bat_dau_dieu_tra', detail={'job_id': job_id}))
         s.commit()
@@ -317,6 +311,8 @@ def create_review_request(case_id: str, body: ReviewFromDraftIn, s: Session = De
     get_case(s, case_id)
     if body.route_to not in ('ke_toan', 'quan_ly'):
         raise HTTPException(422, 'Nơi nhận không hợp lệ')
+    if body.txn_id not in case_txn_ids(s, case_id):
+        raise HTTPException(422, f'Giao dịch {body.txn_id} không thuộc hồ sơ {case_id}')
     rr = ReviewRequest(case_id=case_id, txn_id=body.txn_id, reason=body.reason, route_to=body.route_to,
                        required_documents=body.required_documents, source='agent', created_by=body.user)
     s.add(rr)

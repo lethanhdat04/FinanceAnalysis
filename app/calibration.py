@@ -165,9 +165,9 @@ class CalibrationService:
         for c in self.active(s):
             sup |= Proposal(c.signal, c.context, 0, 0, 1.0).matches(sig)
         touched = pd.Index(sig.loc[sup, 'case_id'].unique())
-        computed = levels(sig, sup, touched, by='case_id').map(RANK)
         target = original.copy()
-        target[touched] = computed.to_numpy()
+        if len(touched):      # gỡ hiệu chỉnh cuối cùng: tập rỗng (pandas ≥ 3.1 không nhận gán mảng rỗng kiểu object)
+            target[touched] = levels(sig, sup, touched, by='case_id').map(RANK).astype(int).to_numpy()
 
         changed = []
         stmt = select(Case).where(Case.status.not_in(FINAL)).with_for_update()   # khóa: không đổi trạng thái giữa chừng
