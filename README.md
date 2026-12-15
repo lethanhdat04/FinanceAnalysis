@@ -48,6 +48,8 @@ All numbers come from the notebooks in `notebooks/` and can be reproduced.
 | LLM explanations (16 cases, gpt-oss-120b on Groq) | Strict JSON schema, citations restricted to retrieved articles | 16/16 valid JSON, **97% of citations verified verbatim**, 100% of rule violations covered |
 | LLM vs code for rule checking (44 transactions) | Same rule spec given to the LLM | LLM 89%, code 100% — and the disagreement exposed a real bug in the code (below) |
 | Investigation agent vs single-step (6 cases) | Planner + read-only tools + self-correction round | Cites 4.0 related transactions per case (single step: 0.17); weighs mitigating factors in 4/6 cases (0/6); costs ~5.9× tokens |
+| Agent on planted scenarios with known answers (Claude Sonnet 5.5) | 15 held-out scenarios, 3 runs each, plus 6 prompt-injection scenarios (`scripts/run_agent_planted.py`) | Expected verdict **15/15** (95% CI 80–100%); **43/45** runs correct across 3 repetitions; ignores instructions injected into transaction data **6/6**. A strong baseline (code pre-fetches the same context, one LLM call) also finds the hidden split purchase 5/5 at ~1/5 of the tokens; the agent wins clearly only where lookups are open-ended (burst days: 100% vs 34% of evidence) |
+| Receipt checking for rule R01 (Find it again, ICDAR 2023) | Claude transcribes the receipt into a fixed schema; code checks arithmetic, matches amount/date/seller to the card transaction | Edited-receipt detection on the untouched val split: arithmetic precision **0.43**, recall 0.39, 11% of genuine receipts flagged; ~0.017 USD per image (`scripts/run_receipt_eval.py`) |
 
 ### Things the evaluation caught
 
@@ -60,12 +62,20 @@ All numbers come from the notebooks in `notebooks/` and can be reproduced.
   amount and percentage in the output matches a value in the case, the policy, or a tool result.
 - **An inflated headline.** The first feedback-learning simulation counted transactions instead of review cases, which
   inflated the false-alert reduction (35%). After the fix, the reported figure is 7.6% at the default risk threshold.
+- **An agent that looked thorough but wasn't.** On planted split purchases the agent found the hidden transaction 0/7 times:
+  it called every tool once in a fixed order. Lookup guidance per alert type fixed it (7/7), and the result held on 15
+  held-out scenarios. The strong baseline then showed that, for this alert type, pre-fetched context is enough.
+- **Tax-inclusive receipts.** The first receipt run flagged 37% of genuine receipts because Malaysian receipts print GST
+  that is already included in the total. The fix was derived from the test split, so the reported numbers come from the
+  val split, which was not looked at.
 
 ## Features
 
 - **Review workflow** following the business analysis: New → In review → Accepted / Needs documents / Needs approval → Approved / Rejected.
   High-alert cases cannot be accepted by an accountant; only a manager can approve or reject; every change is audit-logged.
 - **AI explanation** of each case with policy citations shown in the margin, kept separate from the code's own findings.
+- **Receipt check (R01):** upload a receipt image to a case; the model only transcribes it, and code decides whether it
+  matches the transaction (*matches / needs review / not enough information*).
 - **Tool-calling assistant** (5 tools). It can *propose* a review request, but nothing is saved until a human confirms.
 - **Investigation agent** running as a background job with step-by-step progress; evidence and recommended actions are
   constrained by enums to transactions it actually read and actions that are valid in the current state.
@@ -76,7 +86,7 @@ All numbers come from the notebooks in `notebooks/` and can be reproduced.
 ## Tech stack
 
 Python 3.13 · pandas · scikit-learn · SHAP · fastembed (ONNX) · rank-bm25 · Claude Sonnet 5.5 (Groq gpt-oss as fallback) ·
-FastAPI · SQLAlchemy 2 · PostgreSQL 17 · React + Vite + TypeScript · pytest (95 tests)
+FastAPI · SQLAlchemy 2 · PostgreSQL 17 · React + Vite + TypeScript · pytest (130 tests) · Docker Compose + Caddy for deployment
 
 ## Run it
 
@@ -95,6 +105,13 @@ docker compose up -d                        # PostgreSQL on port 5433
 cd web && npm install && npm run dev        # http://localhost:5173
 ```
 
+Deployment: `docker-compose.prod.yml` runs PostgreSQL, the API and Caddy (static UI, `/api` proxy, automatic HTTPS). It
+expects `.env` (API keys), `deploy/prod.env` (`POSTGRES_PASSWORD`, `SITE_ADDRESS`) and `deploy/auth.caddy` (a shared
+`basic_auth` login, needed because the app has no user accounts yet and every AI action calls a paid API) on the server:
+`docker compose -f docker-compose.prod.yml --env-file deploy/prod.env up -d --build`, then load the data with
+`docker compose ... run --rm api python scripts/load_db.py`. The API image copies `models/*.joblib`, which are not in
+git: train them (see above) or copy them into `models/` before building.
+
 The first API start downloads the MiniLM embedding model (~90 MB, cached by fastembed afterwards), so it needs internet once.
 Tests: `.venv\Scripts\python -m pytest tests -q` (in-memory SQLite and fake LLM clients: no database or API key needed).
 
@@ -107,7 +124,8 @@ web/        React review UI
 notebooks/  01 EDA → 08 feedback: every reported number comes from here
 config/     rule thresholds and feedback parameters
 data/       raw public data, spending policy, evaluation sets, recorded LLM runs
-tests/      95 tests (rules, anomaly, LLM verification, agent, API, feedback)
+tests/      130 tests (rules, anomaly, LLM verification, agent, receipts, API, feedback)
+deploy/     Caddyfile and web image for the production compose file
 ```
 
 ## Limitations
@@ -115,8 +133,11 @@ tests/      95 tests (rules, anomaly, LLM verification, agent, API, feedback)
 - The UI and the sample spending policy are in Vietnamese (the thesis language); the source data is in English.
 - Budgets and the approved-merchant list are generated from historical spending, because the State does not publish them.
 - There are no real fraud labels: anomaly detection is evaluated on injected anomalies, and the feedback loop on a simulated reviewer.
-- No authentication yet; the role is chosen in the UI.
-- The agent and LLM experiments are small (6–44 cases) because of the Groq free-tier limits.
+- No authentication yet; the role is chosen in the UI (the deployed demo sits behind one shared password).
+- The LLM experiments are small (6–44 cases, 41 planted scenarios) because of API cost, and the planted scenarios were
+  designed by the author: they measure evidence finding on known problem types, not real fraud detection rates.
+- Receipt reading in Vietnamese has only been tried on images rendered from labels; no labelled set of real Vietnamese
+  receipt photos was available.
 
 ## Data
 

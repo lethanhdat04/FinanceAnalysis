@@ -94,14 +94,14 @@ def get_client(provider: str | None = None):
     groq = claude = None
     if provider in ('auto', 'groq') and has_groq:
         from groq import Groq
-        groq = Groq()
+        groq = Groq(timeout=150)
     if provider == 'groq':
         if groq is None:
             raise RuntimeError('Chưa có GROQ_API_KEY. Thêm vào file .env ở thư mục gốc: GROQ_API_KEY=gsk_...')
         return groq
     if has_claude:
         import anthropic
-        claude = anthropic.Anthropic(max_retries=2)
+        claude = anthropic.Anthropic(max_retries=2, timeout=150)       # dưới read_timeout của proxy (deploy/Caddyfile)
     if claude is None and groq is None:
         raise RuntimeError('Chưa có khóa API LLM. Thêm vào file .env ở thư mục gốc: ANTHROPIC_API_KEY=sk-ant-... '
                            '(và GROQ_API_KEY=gsk_... để dự phòng khi Claude hết credit)')

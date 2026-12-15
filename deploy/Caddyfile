@@ -1,0 +1,34 @@
+# SITE_ADDRESS: tên miền trỏ về VPS (vd 213-35-116-248.sslip.io) -> Caddy tự xin chứng chỉ HTTPS Let's Encrypt.
+# Ứng dụng chưa có đăng nhập và mỗi lần giải thích / điều tra / đọc chứng từ đều gọi API trả phí,
+# nên toàn bộ trang được khóa bằng mật khẩu chung (deploy/auth.caddy, chỉ nằm trên server).
+{$SITE_ADDRESS} {
+	encode gzip
+	import /etc/caddy/auth.caddy
+
+	request_body {
+		max_size 16MB
+	}
+
+	handle /api/* {
+		reverse_proxy api:8000 {
+			transport http {
+				read_timeout 600s
+			}
+		}
+	}
+
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Frame-Options DENY
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+		-Server
+	}
+}

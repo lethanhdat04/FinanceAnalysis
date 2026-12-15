@@ -1,0 +1,63 @@
+# Bản triển khai lên VPS. Chạy:  docker compose -f docker-compose.prod.yml --env-file deploy/prod.env up -d --build
+# Cần trên server (không đưa vào git):
+#   .env              khóa API (ANTHROPIC_API_KEY, GROQ_API_KEY, ...), giống máy phát triển
+#   deploy/prod.env   POSTGRES_PASSWORD, SITE_ADDRESS
+#   deploy/auth.caddy basic_auth { <user> <bcrypt hash> }   (tạo bằng: caddy hash-password)
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+services:
+  db:
+    image: postgres:17
+    logging: *logging
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: thesis
+      POSTGRES_USER: thesis
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U thesis -d thesis"]
+      interval: 5s
+      retries: 10
+
+  api:
+    build: .
+    logging: *logging
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://thesis:${POSTGRES_PASSWORD:?}@db:5432/thesis
+    volumes:
+      - receipts:/app/data/receipts
+      - fastembed:/app/.cache
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    build:
+      context: .
+      dockerfile: deploy/web.Dockerfile
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/auth.caddy:/etc/caddy/auth.caddy:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+
+volumes:
+  pgdata:
+  receipts:
+  fastembed:
+  caddy_data:
+  caddy_config:
