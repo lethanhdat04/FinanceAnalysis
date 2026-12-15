@@ -1,0 +1,971 @@
+{
+ "overview": {
+  "transactions": 485616,
+  "purchases": 469070,
+  "refunds": 16546,
+  "period": "2024-09-03 – 2026-08-31",
+  "months": 14,
+  "agencies": 118,
+  "cardholders": 6582,
+  "merchants": 34139,
+  "total_spend_usd": 216718803.75,
+  "refund_total_usd": 3744670.49,
+  "currency": "USD",
+  "fiscal_year_note": "Năm tài chính của bang Oklahoma: 1/7 – 30/6"
+ },
+ "amount": {
+  "quantiles": {
+   "p50": 128.96,
+   "p75": 398.72,
+   "p90": 975.0,
+   "p95": 1798.05,
+   "p99": 4819.62,
+   "max": 486849.0
+  },
+  "bunching_below_round_limits": [
+   {
+    "limit": 1000,
+    "below_2pct": 1149,
+    "above_2pct": 871,
+    "ratio": 1.32
+   },
+   {
+    "limit": 2500,
+    "below_2pct": 457,
+    "above_2pct": 383,
+    "ratio": 1.19
+   },
+   {
+    "limit": 5000,
+    "below_2pct": 442,
+    "above_2pct": 110,
+    "ratio": 4.02
+   },
+   {
+    "limit": 10000,
+    "below_2pct": 86,
+    "above_2pct": 35,
+    "ratio": 2.46
+   }
+  ],
+  "share_round_dollar": 0.244,
+  "share_multiple_of_100": 0.02
+ },
+ "agencies": {
+  "by_type": [
+   {
+    "type": "cơ quan, sở, ban ngành",
+    "agencies": 97,
+    "spend": 117022001.19
+   },
+   {
+    "type": "giáo dục (đại học, cao đẳng)",
+    "agencies": 15,
+    "spend": 90568223.77
+   },
+   {
+    "type": "y tế",
+    "agencies": 6,
+    "spend": 9128578.79
+   }
+  ],
+  "top15_by_spend": [
+   {
+    "agency": "OKLAHOMA STATE UNIVERSITY",
+    "n": 120167,
+    "spend": 41146205.07,
+    "median": 110.0,
+    "cardholders": 2132,
+    "type": "giáo dục (đại học, cao đẳng)"
+   },
+   {
+    "agency": "UNIVERSITY OF OKLAHOMA",
+    "n": 65708,
+    "spend": 20322866.13,
+    "median": 89.99,
+    "cardholders": 870,
+    "type": "giáo dục (đại học, cao đẳng)"
+   },
+   {
+    "agency": "DEPARTMENT OF TRANSPORTATION",
+    "n": 24432,
+    "spend": 19348713.37,
+    "median": 191.18,
+    "cardholders": 291,
+    "type": "cơ quan, sở, ban ngành"
+   },
+   {
+    "agency": "UNIV. OF OKLA. HEALTH SCIENCES CENTER",
+    "n": 47847,
+    "spend": 17185685.75,
+    "median": 109.75,
+    "cardholders": 520,
+    "type": "giáo dục (đại học, cao đẳng)"
+   },
+   {
+    "agency": "DEPARTMENT OF CORRECTIONS",
+    "n": 20699,
+    "spend": 16986946.72,
+    "median": 257.76,
+    "cardholders": 115,
+    "type": "cơ quan, sở, ban ngành"
+   },
+   {
+    "agency": "GRAND RIVER DAM AUTH.",
+    "n": 12145,
+    "spend": 13236908.55,
+    "median": 220.98,
+    "cardholders": 440,
+    "type": "cơ quan, sở, ban ngành"
+   },
+   {
+    "agency": "DEPARTMENT OF WILDLIFE CONSERVATION",
+    "n": 11925,
+    "spend": 5449666.54,
+    "median": 112.85,
+    "cardholders": 211,
+    "type": "cơ quan, sở, ban ngành"
+   },
+   {
+    "agency": "DEPARTMENT OF REHABILITATION SERVICES",
+    "n": 9146,
+    "spend": 5086708.36,
+    "median": 157.98,
+    "cardholders": 73,
+    "type": "cơ quan, sở, ban ngành"
+   },
+   {
+    "agency": "DEPT OF AGRICULTURE FOOD & FORESTRY",
+    "n": 8478,
+    "spend": 4565439.51,
+    "median": 124.93,
+    "cardholders": 73,
+    "type": "cơ quan, sở, ban ngành"
+   },
+   {
+    "agency": "DEPARTMENT OF TOURISM AND RECREATION",
+    "n": 10717,
+    "spend": 4476782.43,
+    "median": 166.78,
+    "cardholders": 100,
+    "type": "cơ quan, sở, ban ngành"
+   },
+   {
+    "agency": "MENTAL HEALTH AND SUBSTANCE ABUSE SERV.",
+    "n": 4602,
+    "spend": 4084515.38,
+    "median": 235.34,
+    "cardholders": 44,
+    "type": "y tế"
+   },
+   {
+    "agency": "OFFICE OF MANAGEMENT AND ENTERPRISE SERV",
+    "n": 4671,
+    "spend": 4026176.0,
+    "median": 213.68,
+    "cardholders": 34,
+    "type": "cơ quan, sở, ban ngành"
+   },
+   {
+    "agency": "DEPARTMENT OF VETERANS AFFAIRS",
+    "n": 5113,
+    "spend": 3844779.89,
+    "median": 294.0,
+    "cardholders": 30,
+    "type": "cơ quan, sở, ban ngành"
+   },
+   {
+    "agency": "OKLAHOMA MILITARY DEPARTMENT",
+    "n": 4904,
+    "spend": 3835698.71,
+    "median": 243.17,
+    "cardholders": 52,
+    "type": "cơ quan, sở, ban ngành"
+   },
+   {
+    "agency": "DEPARTMENT OF PUBLIC SAFETY",
+    "n": 6428,
+    "spend": 3299641.23,
+    "median": 154.64,
+    "cardholders": 84,
+    "type": "cơ quan, sở, ban ngành"
+   }
+  ],
+  "share_top10_spend": 0.682
+ },
+ "expense_groups": [
+  {
+   "group": "FACILITIES_MRO",
+   "name": "Vật tư, xây dựng, sửa chữa & nội thất",
+   "n": 66737,
+   "share_n": 0.142,
+   "spend": 50069660.44,
+   "share_spend": 0.231,
+   "quantiles": {
+    "p50": 214.7,
+    "p75": 622.0,
+    "p90": 1693.16,
+    "p95": 2903.67,
+    "p99": 6873.97,
+    "max": 486849.0
+   },
+   "weekend_share": 0.028,
+   "top_merchants": [
+    "LOWES",
+    "GRAINGER",
+    "THE HOME DEPOT",
+    "MCMASTER CARR",
+    "FASTENAL COMPANY OKALT"
+   ]
+  },
+  {
+   "group": "RETAIL_GENERAL",
+   "name": "Chưa xác định (cửa hàng bán đủ loại)",
+   "n": 121714,
+   "share_n": 0.259,
+   "spend": 34512135.24,
+   "share_spend": 0.159,
+   "quantiles": {
+    "p50": 75.84,
+    "p75": 203.95,
+    "p90": 562.5,
+    "p95": 1098.48,
+    "p99": 3849.97,
+    "max": 50456.69
+   },
+   "weekend_share": 0.142,
+   "top_merchants": [
+    "AMAZON MKTPL",
+    "AMAZON RETA",
+    "AMAZON COM",
+    "AMAZON MARK",
+    "WALMART COM"
+   ]
+  },
+  {
+   "group": "IT_TELECOM",
+   "name": "CNTT, phần mềm & viễn thông",
+   "n": 33330,
+   "share_n": 0.071,
+   "spend": 20406104.36,
+   "share_spend": 0.094,
+   "quantiles": {
+    "p50": 122.84,
+    "p75": 392.65,
+    "p90": 1394.56,
+    "p95": 2556.34,
+    "p99": 6358.83,
+    "max": 142351.42
+   },
+   "weekend_share": 0.142,
+   "top_merchants": [
+    "ATT BILL PAYMENT",
+    "COX OKLAHOMA COMM",
+    "PAYMENT",
+    "OPENAI CHATGPT SUBSCR",
+    "MAILCHIMP"
+   ]
+  },
+  {
+   "group": "FEES_EDU_EVENTS",
+   "name": "Lệ phí, hội phí, đào tạo & sự kiện",
+   "n": 35179,
+   "share_n": 0.075,
+   "spend": 18898403.43,
+   "share_spend": 0.087,
+   "quantiles": {
+    "p50": 153.5,
+    "p75": 515.0,
+    "p90": 1190.36,
+    "p95": 2160.0,
+    "p99": 5260.64,
+    "max": 151612.99
+   },
+   "weekend_share": 0.032,
+   "top_merchants": [
+    "NPDB NPDB HRSA",
+    "VALLEY LASER",
+    "DCAM CENTRAL PRINTING",
+    "SOK RENEWAL SERVICES",
+    "DOC AGRI SERVICES"
+   ]
+  },
+  {
+   "group": "PROF_SERVICES",
+   "name": "Dịch vụ chuyên môn & vận chuyển",
+   "n": 27419,
+   "share_n": 0.058,
+   "spend": 16612941.64,
+   "share_spend": 0.077,
+   "quantiles": {
+    "p50": 150.0,
+    "p75": 510.5,
+    "p90": 1439.66,
+    "p95": 2628.57,
+    "p99": 6320.53,
+    "max": 155089.74
+   },
+   "weekend_share": 0.102,
+   "top_merchants": [
+    "FEDEX",
+    "UPS BILLING CENTER",
+    "CANVA",
+    "KIAMICHI OPPORTUNITIES",
+    "CERTIFICATES COM INC"
+   ]
+  },
+  {
+   "group": "MEDICAL_LAB",
+   "name": "Y tế, phòng thí nghiệm & hóa chất",
+   "n": 22500,
+   "share_n": 0.048,
+   "spend": 14587415.12,
+   "share_spend": 0.067,
+   "quantiles": {
+    "p50": 298.45,
+    "p75": 689.86,
+    "p90": 1553.27,
+    "p95": 2485.16,
+    "p99": 4684.18,
+    "max": 142995.6
+   },
+   "weekend_share": 0.095,
+   "top_merchants": [
+    "TFS FISHERSCI ECOM",
+    "QUARTZY",
+    "MMS GOV SOLUTION",
+    "SIGMAALDRICH COM",
+    "VWR INTERNATIONAL INC"
+   ]
+  },
+  {
+   "group": "LODGING",
+   "name": "Lưu trú khách sạn",
+   "n": 34981,
+   "share_n": 0.075,
+   "spend": 13729782.55,
+   "share_spend": 0.063,
+   "quantiles": {
+    "p50": 220.0,
+    "p75": 440.0,
+    "p90": 851.53,
+    "p95": 1170.48,
+    "p99": 2465.82,
+    "max": 62617.0
+   },
+   "weekend_share": 0.137,
+   "top_merchants": [
+    "HOLIDAY INN EXPRESS",
+    "HOLIDAY INN EXP",
+    "HAMPTON INN SUITES",
+    "HAMPTON INNS",
+    "HILTON GARDEN INN"
+   ]
+  },
+  {
+   "group": "AIR_TRAVEL",
+   "name": "Vé máy bay & đại lý du lịch",
+   "n": 32539,
+   "share_n": 0.069,
+   "spend": 11205328.71,
+   "share_spend": 0.052,
+   "quantiles": {
+    "p50": 200.0,
+    "p75": 515.37,
+    "p90": 754.97,
+    "p95": 939.81,
+    "p99": 2240.82,
+    "max": 95030.0
+   },
+   "weekend_share": 0.058,
+   "top_merchants": [
+    "AMERICAN AIR",
+    "SOUTHWES",
+    "JOURNYHSE",
+    "AGENT FEE",
+    "UNITED"
+   ]
+  },
+  {
+   "group": "VEHICLE_FUEL",
+   "name": "Xe cộ & nhiên liệu",
+   "n": 16563,
+   "share_n": 0.035,
+   "spend": 9522204.89,
+   "share_spend": 0.044,
+   "quantiles": {
+    "p50": 125.24,
+    "p75": 378.37,
+    "p90": 1148.33,
+    "p95": 2239.45,
+    "p99": 7159.26,
+    "max": 75018.84
+   },
+   "weekend_share": 0.041,
+   "top_merchants": [
+    "REILLY",
+    "NAPA AUTO PARTS",
+    "TRACTOR SUPPLY",
+    "BTS OREILLYAUTOMOTIVE",
+    "AUTOZONE"
+   ]
+  },
+  {
+   "group": "OFFICE_PRINT",
+   "name": "Văn phòng phẩm, sách & in ấn",
+   "n": 17912,
+   "share_n": 0.038,
+   "spend": 7789526.53,
+   "share_spend": 0.036,
+   "quantiles": {
+    "p50": 118.1,
+    "p75": 342.9,
+    "p90": 1007.77,
+    "p95": 2144.67,
+    "p99": 4500.0,
+    "max": 28153.6
+   },
+   "weekend_share": 0.158,
+   "top_merchants": [
+    "STAPLES",
+    "STAPLS",
+    "DEARINGER PRINTING",
+    "USPS",
+    "WALKER COMPANIES"
+   ]
+  },
+  {
+   "group": "FOOD",
+   "name": "Ăn uống & thực phẩm",
+   "n": 31316,
+   "share_n": 0.067,
+   "spend": 5953113.49,
+   "share_spend": 0.027,
+   "quantiles": {
+    "p50": 77.97,
+    "p75": 199.97,
+    "p90": 417.97,
+    "p95": 682.02,
+    "p99": 1739.13,
+    "max": 24020.0
+   },
+   "weekend_share": 0.15,
+   "top_merchants": [
+    "WAL MART",
+    "SUPERCENTER",
+    "CHICK FIL",
+    "RESTAURANT DEPOT",
+    "HOMELAND"
+   ]
+  },
+  {
+   "group": "UTILITIES",
+   "name": "Điện, nước, gas",
+   "n": 12058,
+   "share_n": 0.026,
+   "spend": 5478085.2,
+   "share_spend": 0.025,
+   "quantiles": {
+    "p50": 166.51,
+    "p75": 399.99,
+    "p90": 991.39,
+    "p95": 1813.87,
+    "p99": 5009.33,
+    "max": 24500.0
+   },
+   "weekend_share": 0.024,
+   "top_merchants": [
+    "USPAYMENTSBILLPAY",
+    "PSO TELPAY",
+    "OKCUTILITIES COM",
+    "OKLAHOMA NATURAL GAS",
+    "AIRGAS CENTRAL"
+   ]
+  },
+  {
+   "group": "APPAREL_SPORTS",
+   "name": "Trang phục, đồng phục & đồ thể thao",
+   "n": 6100,
+   "share_n": 0.013,
+   "spend": 3522748.5,
+   "share_spend": 0.016,
+   "quantiles": {
+    "p50": 245.8,
+    "p75": 589.06,
+    "p90": 1336.78,
+    "p95": 2270.34,
+    "p99": 4890.04,
+    "max": 24976.07
+   },
+   "weekend_share": 0.066,
+   "top_merchants": [
+    "MIAS",
+    "BOOT BARN",
+    "GELLCO CLOTHING SHOE",
+    "GALLS",
+    "ACADEMY SPORTS"
+   ]
+  },
+  {
+   "group": "AGRI_ANIMAL",
+   "name": "Nông nghiệp, cây trồng & động vật",
+   "n": 3743,
+   "share_n": 0.008,
+   "spend": 2649902.05,
+   "share_spend": 0.012,
+   "quantiles": {
+    "p50": 293.89,
+    "p75": 715.71,
+    "p90": 1599.84,
+    "p95": 2619.17,
+    "p99": 4759.57,
+    "max": 212505.6
+   },
+   "weekend_share": 0.039,
+   "top_merchants": [
+    "LAB ANIMAL SUPPLIES",
+    "AMERICAN PLANT PRODUCTS",
+    "CIMARRON VALLEY COOP",
+    "PETCO",
+    "YUKON HILLS ANIMAL"
+   ]
+  },
+  {
+   "group": "GROUND_TRANSPORT",
+   "name": "Đi lại (thuê xe, taxi, gửi xe, cầu đường)",
+   "n": 5927,
+   "share_n": 0.013,
+   "spend": 1226632.63,
+   "share_spend": 0.006,
+   "quantiles": {
+    "p50": 40.0,
+    "p75": 132.0,
+    "p90": 403.92,
+    "p95": 694.45,
+    "p99": 2698.92,
+    "max": 21335.71
+   },
+   "weekend_share": 0.199,
+   "top_merchants": [
+    "UBER TRIP",
+    "ENTERPRISE RENT CAR",
+    "PIKEPASS RECYCLING",
+    "NATIONAL CAR RENTAL",
+    "ERACTOLL"
+   ]
+  },
+  {
+   "group": "OTHER",
+   "name": "Khác",
+   "n": 1052,
+   "share_n": 0.002,
+   "spend": 554818.97,
+   "share_spend": 0.003,
+   "quantiles": {
+    "p50": 200.0,
+    "p75": 519.43,
+    "p90": 1222.67,
+    "p95": 2326.15,
+    "p99": 4769.36,
+    "max": 8468.15
+   },
+   "weekend_share": 0.115,
+   "top_merchants": [
+    "QUIKTRIP",
+    "APPLE COM BILL",
+    "EGIFT CARD",
+    "JOSTENS INC",
+    "BROWN BOTTLE SHOP"
+   ]
+  }
+ ],
+ "per_cardholder_month": {
+  "transactions": {
+   "p50": 4.0,
+   "p75": 9.0,
+   "p90": 19.0,
+   "p95": 28.0,
+   "p99": 71.0,
+   "max": 1185.0
+  },
+  "spend": {
+   "p50": 996.33,
+   "p75": 3254.26,
+   "p90": 8666.53,
+   "p95": 15742.81,
+   "p99": 48487.46,
+   "max": 962854.89
+  }
+ },
+ "per_cardholder_day": {
+  "transactions": {
+   "p50": 1.0,
+   "p75": 2.0,
+   "p90": 3.0,
+   "p95": 5.0,
+   "p99": 11.0,
+   "max": 197.0
+  },
+  "spend": {
+   "p50": 208.22,
+   "p75": 660.0,
+   "p90": 1918.64,
+   "p95": 3482.2,
+   "p99": 9495.87,
+   "max": 493027.56
+  }
+ },
+ "time": {
+  "weekday_share": {
+   "Wednesday": 0.202,
+   "Thursday": 0.195,
+   "Tuesday": 0.188,
+   "Friday": 0.163,
+   "Monday": 0.152,
+   "Saturday": 0.058,
+   "Sunday": 0.042
+  },
+  "weekend_share": 0.1,
+  "federal_holiday_share": 0.0132,
+  "monthly_spend": [
+   {
+    "month": "2025-07",
+    "n": 32109,
+    "spend": 16419666.76
+   },
+   {
+    "month": "2025-08",
+    "n": 33886,
+    "spend": 15612715.12
+   },
+   {
+    "month": "2025-09",
+    "n": 36351,
+    "spend": 16185009.68
+   },
+   {
+    "month": "2025-10",
+    "n": 37373,
+    "spend": 16702076.67
+   },
+   {
+    "month": "2025-11",
+    "n": 29553,
+    "spend": 12832828.09
+   },
+   {
+    "month": "2025-12",
+    "n": 25432,
+    "spend": 12549625.23
+   },
+   {
+    "month": "2026-01",
+    "n": 29218,
+    "spend": 13094964.37
+   },
+   {
+    "month": "2026-02",
+    "n": 35145,
+    "spend": 14975785.72
+   },
+   {
+    "month": "2026-03",
+    "n": 38241,
+    "spend": 16033412.33
+   },
+   {
+    "month": "2026-04",
+    "n": 37954,
+    "spend": 16817991.26
+   },
+   {
+    "month": "2026-05",
+    "n": 33146,
+    "spend": 15547269.35
+   },
+   {
+    "month": "2026-06",
+    "n": 34015,
+    "spend": 17308682.12
+   },
+   {
+    "month": "2026-07",
+    "n": 32167,
+    "spend": 16013687.58
+   },
+   {
+    "month": "2026-08",
+    "n": 34480,
+    "spend": 16625089.47
+   }
+  ],
+  "posting_lag_days": {
+   "p50": 1.0,
+   "p75": 2.0,
+   "p90": 3.0,
+   "p95": 4.0,
+   "p99": 4.0,
+   "max": 318.0
+  },
+  "share_posted_after_30_days": 0.0003
+ },
+ "merchants": {
+  "top15_by_n": [
+   {
+    "merchant_norm": "AMAZON MKTPL",
+    "n": 65603,
+    "spend": 10417061.45,
+    "agencies": 114,
+    "cardholders": 2858
+   },
+   {
+    "merchant_norm": "AMAZON RETA",
+    "n": 9556,
+    "spend": 1506157.52,
+    "agencies": 80,
+    "cardholders": 1239
+   },
+   {
+    "merchant_norm": "LOWES",
+    "n": 9363,
+    "spend": 2695286.51,
+    "agencies": 59,
+    "cardholders": 1264
+   },
+   {
+    "merchant_norm": "GRAINGER",
+    "n": 9337,
+    "spend": 5330787.95,
+    "agencies": 44,
+    "cardholders": 628
+   },
+   {
+    "merchant_norm": "AMAZON COM",
+    "n": 9276,
+    "spend": 1562887.41,
+    "agencies": 74,
+    "cardholders": 1026
+   },
+   {
+    "merchant_norm": "AMERICAN AIR",
+    "n": 8942,
+    "spend": 4717888.96,
+    "agencies": 94,
+    "cardholders": 445
+   },
+   {
+    "merchant_norm": "WAL MART",
+    "n": 6901,
+    "spend": 660125.07,
+    "agencies": 59,
+    "cardholders": 1544
+   },
+   {
+    "merchant_norm": "SUPERCENTER",
+    "n": 6041,
+    "spend": 589785.5,
+    "agencies": 53,
+    "cardholders": 1449
+   },
+   {
+    "merchant_norm": "AMAZON MARK",
+    "n": 5992,
+    "spend": 872904.87,
+    "agencies": 34,
+    "cardholders": 368
+   },
+   {
+    "merchant_norm": "STAPLES",
+    "n": 5560,
+    "spend": 1082231.69,
+    "agencies": 85,
+    "cardholders": 530
+   },
+   {
+    "merchant_norm": "NPDB NPDB HRSA",
+    "n": 5559,
+    "spend": 14695.0,
+    "agencies": 10,
+    "cardholders": 25
+   },
+   {
+    "merchant_norm": "HOLIDAY INN EXPRESS",
+    "n": 5114,
+    "spend": 1122205.65,
+    "agencies": 68,
+    "cardholders": 435
+   },
+   {
+    "merchant_norm": "SOUTHWES",
+    "n": 4167,
+    "spend": 2712223.83,
+    "agencies": 93,
+    "cardholders": 364
+   },
+   {
+    "merchant_norm": "FEDEX",
+    "n": 4040,
+    "spend": 571247.43,
+    "agencies": 44,
+    "cardholders": 275
+   },
+   {
+    "merchant_norm": "JOURNYHSE",
+    "n": 3846,
+    "spend": 92068.0,
+    "agencies": 79,
+    "cardholders": 201
+   }
+  ],
+  "share_top10_n": 0.291,
+  "share_amazon_n": 0.194,
+  "share_merchants_single_cardholder": 0.69,
+  "new_merchants_per_month": {
+   "2025-07": 6093,
+   "2025-08": 3469,
+   "2025-09": 3239,
+   "2025-10": 2825,
+   "2025-11": 1854,
+   "2025-12": 1532,
+   "2026-01": 1785,
+   "2026-02": 2021,
+   "2026-03": 2420,
+   "2026-04": 2117,
+   "2026-05": 1867,
+   "2026-06": 1686,
+   "2026-07": 1503,
+   "2026-08": 1631
+  }
+ },
+ "descriptions": {
+  "share_generic_desc": 0.39,
+  "share_generic_desc_amount_ge_1000": 0.411,
+  "examples_informative": [
+   "ACSF 25 ML EA",
+   "AIR TRAVEL",
+   "Mixer Hand Held 5 Speed Tu EA|Toaster 4 Slice Long",
+   "ROOM CHARGES",
+   "Ad 28273009439052451 EAC|Ad 28018900291130029 EAC|",
+   "CAR RENTAL",
+   "ROOM CHARGES",
+   "WHITE MICROFIBR WIPE EA|WHITE MICROFIBR WIPE EA|PU",
+   "Condenser Fan Motor 3/4 EA|HxHdCpScrwSS35/8-11 EA",
+   "ROOM CHARGES"
+  ]
+ },
+ "sensitive_categories": [
+  {
+   "category": "tiền mặt / chuyển tiền",
+   "n": 168,
+   "spend": 53270.55,
+   "mcc_examples": [
+    "POI FUNDING TRANSACTIONS EXCLUDING MONEYSEND",
+    "WIRE TRANSFER MONEY ORDERS"
+   ],
+   "amount_quantiles": {
+    "p50": 93.56,
+    "p75": 175.89,
+    "p90": 668.17,
+    "p95": 1065.87,
+    "p99": 5823.24,
+    "max": 7539.99
+   }
+  },
+  {
+   "category": "rượu bia, quán bar",
+   "n": 263,
+   "spend": 81547.84,
+   "mcc_examples": [
+    "DRINKING PLACES (ALCOHOLIC BEV.)-BARS TA",
+    "PACKAGE STORES  BEER  LIQUOR"
+   ],
+   "amount_quantiles": {
+    "p50": 133.68,
+    "p75": 289.49,
+    "p90": 793.34,
+    "p95": 1307.91,
+    "p99": 2378.8,
+    "max": 5218.7
+   }
+  },
+  {
+   "category": "khách sạn có casino",
+   "n": 170,
+   "spend": 87824.52,
+   "mcc_examples": [
+    "CAESARS HOTEL AND CASINO",
+    "BEAU RIVAGE HOTEL AND CASINO",
+    "LUXOR HOTEL AND CASINO"
+   ],
+   "amount_quantiles": {
+    "p50": 455.84,
+    "p75": 753.8,
+    "p90": 1006.05,
+    "p95": 1215.31,
+    "p99": 1425.4,
+    "max": 2674.56
+   }
+  },
+  {
+   "category": "trang sức, đá quý",
+   "n": 90,
+   "spend": 67809.54,
+   "mcc_examples": [
+    "JEWELRY STORES-WATCHES  CLOCKES  AND SIL",
+    "PRECIOUS STONES AND METALS  WATCHES & JE",
+    "WATCH  CLOCK AND JEWELRY REPAIR"
+   ],
+   "amount_quantiles": {
+    "p50": 367.45,
+    "p75": 913.47,
+    "p90": 1920.04,
+    "p95": 2460.11,
+    "p99": 4859.31,
+    "max": 7140.0
+   }
+  },
+  {
+   "category": "thuốc lá, xì gà",
+   "n": 9,
+   "spend": 1015.81,
+   "mcc_examples": [
+    "CIGAR STORES AND STANDS"
+   ],
+   "amount_quantiles": {
+    "p50": 83.96,
+    "p75": 92.17,
+    "p90": 218.87,
+    "p95": 317.14,
+    "p99": 395.76,
+    "max": 415.41
+   }
+  },
+  {
+   "category": "massage, spa",
+   "n": 8,
+   "spend": 1365.9,
+   "mcc_examples": [
+    "HEALTH AND BEAUTY SPAS",
+    "MASSAGE PARLORS"
+   ],
+   "amount_quantiles": {
+    "p50": 32.25,
+    "p75": 116.25,
+    "p90": 435.0,
+    "p95": 697.5,
+    "p99": 907.5,
+    "max": 960.0
+   }
+  }
+ ],
+ "patterns": {
+  "same_amount_same_merchant_within_3_days": 44528,
+  "same_day_same_merchant_total_over_5000_each_below": {
+   "groups": 1742,
+   "transactions": 13470
+  },
+  "over_5000_single_purchase": 3906,
+  "cardholder_days_with_10plus_purchases": 3278,
+  "max_purchases_one_cardholder_one_day": 197
+ }
+}
