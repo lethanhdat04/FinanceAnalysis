@@ -120,3 +120,56 @@ def test_investigate_needs_services_and_review_from_draft(client):
     assert d['review_requests'][0]['source'] == 'agent'
     assert client.post('/api/cases/T|t1/review-requests', json={**body, 'route_to': 'ai_do'}).status_code == 422
     assert client.post('/api/cases/T|t1/review-requests', json={**body, 'txn_id': 'khong-thuoc-ho-so'}).status_code == 422
+
+
+def test_receipt_upload_reads_checks_and_stores_result(client, monkeypatch, tmp_path):
+    import base64
+
+    import app.main as main
+    import src.receipt as receipt
+    monkeypatch.setattr(main, 'RECEIPT_DIR', tmp_path)
+    fields = {'nguoi_ban': 'SHOP', 'dia_chi': '', 'ma_so_thue': '', 'so_hoa_don': '', 'ngay': '02/06/2026',
+              'don_vi_tien': 'USD', 'dong_hang': [{'mo_ta': 'SERVER RACK 42U', 'so_luong': '1', 'don_gia': '9,000.00',
+                                                   'thanh_tien': '9,000.00'}],
+              'tam_tinh': '', 'thue': '', 'giam_gia': '', 'tong_tien': '9,000.00', 'dau_hieu_chinh_sua': [], 'doc_duoc': 'ro'}
+    monkeypatch.setattr(receipt, 'extract_receipt', lambda data, media_type: {
+        'fields': fields, 'model': 'claude-test', 'latency_s': 0.1, 'usage': {}})
+    body = {'user': 'kt1', 'txn_id': 't1', 'filename': 'hd.png', 'media_type': 'image/png',
+            'data_base64': base64.b64encode(png_bytes()).decode()}
+    r = client.post('/api/cases/T|t1/receipts', json=body)
+    assert r.status_code == 200 and r.json()['ket_luan'] == 'khop'
+    assert len(list(tmp_path.rglob('*.png'))) == 1
+    d = client.get('/api/cases/T|t1/detail').json()
+    assert any(e['kind'] == 'chung_tu' and e['ket_luan'] == 'khop' for e in d['explanations'])
+    assert client.post('/api/cases/T|t1/receipts', json={**body, 'txn_id': 't2'}).status_code == 422   # không thuộc hồ sơ
+    assert client.post('/api/cases/T|t1/receipts', json={**body, 'media_type': 'application/pdf'}).status_code == 422
+    assert client.post('/api/cases/T|t1/receipts', json={**body, 'data_base64': '***'}).status_code == 422
+    not_image = base64.b64encode(b'%PDF-1.4 not an image').decode()
+    assert client.post('/api/cases/T|t1/receipts', json={**body, 'data_base64': not_image}).status_code == 422
+
+
+def png_bytes() -> bytes:
+    from io import BytesIO
+
+    from PIL import Image
+    buf = BytesIO()
+    Image.new('RGB', (40, 60), 'white').save(buf, 'PNG')
+    return buf.getvalue()
+
+
+def test_receipt_upload_failure_removes_file_and_is_logged(client, monkeypatch, tmp_path):
+    import base64
+
+    import app.main as main
+    import src.receipt as receipt
+    monkeypatch.setattr(main, 'RECEIPT_DIR', tmp_path)
+
+    def broken(data, media_type):
+        raise ValueError('mô hình trả JSON hỏng')
+    monkeypatch.setattr(receipt, 'extract_receipt', broken)
+    body = {'user': 'kt1', 'txn_id': 't1', 'filename': 'hd.png', 'media_type': 'image/png',
+            'data_base64': base64.b64encode(png_bytes()).decode()}
+    assert client.post('/api/cases/T|t1/receipts', json=body).status_code == 502
+    assert not list(tmp_path.rglob('*.png'))                          # không để lại tệp mồ côi
+    d = client.get('/api/cases/T|t1/detail').json()
+    assert not any(e['kind'] == 'chung_tu' for e in d['explanations'])

@@ -1,0 +1,66 @@
+{
+ "ban_dau": {
+  "so_hoc": {
+   "tp": 12,
+   "fp": 16,
+   "fn": 21,
+   "tn": 143,
+   "precision": 0.429,
+   "recall": 0.364,
+   "f1": 0.393,
+   "flag_rate": 0.146
+  },
+  "thi_giac": {
+   "tp": 9,
+   "fp": 22,
+   "fn": 24,
+   "tn": 137,
+   "precision": 0.29,
+   "recall": 0.273,
+   "f1": 0.281,
+   "flag_rate": 0.161
+  },
+  "ket_hop": {
+   "tp": 15,
+   "fp": 35,
+   "fn": 18,
+   "tn": 124,
+   "precision": 0.3,
+   "recall": 0.455,
+   "f1": 0.361,
+   "flag_rate": 0.26
+  }
+ },
+ "hien_tai": {
+  "so_hoc": {
+   "tp": 13,
+   "fp": 17,
+   "fn": 20,
+   "tn": 142,
+   "precision": 0.433,
+   "recall": 0.394,
+   "f1": 0.413,
+   "flag_rate": 0.156
+  },
+  "thi_giac": {
+   "tp": 9,
+   "fp": 22,
+   "fn": 24,
+   "tn": 137,
+   "precision": 0.29,
+   "recall": 0.273,
+   "f1": 0.281,
+   "flag_rate": 0.161
+  },
+  "ket_hop": {
+   "tp": 16,
+   "fp": 36,
+   "fn": 17,
+   "tn": 123,
+   "precision": 0.308,
+   "recall": 0.485,
+   "f1": 0.376,
+   "flag_rate": 0.271
+  }
+ }
+}

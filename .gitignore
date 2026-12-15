@@ -26,3 +26,10 @@ PROGRESS.md
 
 # Khóa API
 .env
+
+# Bí mật triển khai, chỉ nằm trên server
+deploy/prod.env
+deploy/auth.caddy
+
+# Tài liệu, slide, quyển: có thông tin cá nhân, chỉ để ở máy
+report/

@@ -152,3 +152,11 @@ def test_get_client_prefers_claude_and_can_be_pinned_to_groq(monkeypatch, tmp_pa
     assert not isinstance(llm.get_client('groq'), LLMRouter)
     monkeypatch.delenv('ANTHROPIC_API_KEY')
     assert llm.get_client().claude is None                                   # chỉ có Groq: vẫn chạy được
+
+
+def test_image_parts_are_converted_to_claude_image_blocks():
+    msgs = [{'role': 'user', 'content': [{'type': 'text', 'text': 'Đọc hóa đơn'},
+                                         {'type': 'image_url', 'image_url': {'url': 'data:image/png;base64,QUJD'}}]}]
+    _, out = to_claude_messages(msgs, {})
+    assert out[0]['content'][1] == {'type': 'image', 'source': {'type': 'base64', 'media_type': 'image/png', 'data': 'QUJD'}}
+    assert out[0]['content'][0] == {'type': 'text', 'text': 'Đọc hóa đơn'}

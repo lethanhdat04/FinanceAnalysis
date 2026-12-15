@@ -58,7 +58,7 @@ export interface Analysis {
 
 export interface Explanation {
   id?: number
-  kind?: 'giai_thich' | 'dieu_tra'
+  kind?: 'giai_thich' | 'dieu_tra' | 'chung_tu'
   cached?: boolean
   model: string
   latency_s: number
@@ -71,6 +71,36 @@ export interface Explanation {
     citations: { article_id: string; quote: string }[]
     items_to_verify: string[]
     next_steps: string[]
+  }
+}
+
+export interface ReceiptCheck {
+  ma: string
+  ten: string
+  trang_thai: 'dat' | 'khong_dat' | 'khong_xac_dinh'
+  chi_tiet: string
+}
+
+/** Kết quả kiểm tra một chứng từ (explanations.kind = 'chung_tu'): LLM chép, code kiểm tra. */
+export interface ReceiptResult {
+  id?: number
+  kind?: 'chung_tu'
+  model: string
+  created_at?: string
+  txn_id: string
+  file: string
+  filename: string
+  ket_luan: 'khop' | 'can_xem' | 'thieu_thong_tin'
+  kiem_tra: ReceiptCheck[]
+  dau_hieu_chinh_sua: string[]
+  latency_s: number
+  fields: {
+    nguoi_ban: string
+    ngay: string
+    tong_tien: string
+    don_vi_tien: string
+    so_hoa_don: string
+    dong_hang: { mo_ta: string; so_luong: string; don_gia: string; thanh_tien: string }[]
   }
 }
 
@@ -186,6 +216,8 @@ export const api = {
       body: JSON.stringify({ session_id, user }),
     }),
   reviewRequests: () => request<ReviewRequestRow[]>('/api/review-requests'),
+  uploadReceipt: (id: string, body: { user: string; txn_id: string; filename: string; media_type: string; data_base64: string }) =>
+    request<ReceiptResult>(`/api/cases/${enc(id)}/receipts`, { method: 'POST', body: JSON.stringify(body) }),
   calibration: () => request<CalibrationState>('/api/calibration'),
   decideCalibration: (body: { key: string; decision: 'ap_dung' | 'tu_choi' | 'go_bo'; user: string; role: Role; note: string }) =>
     request<{ key: string; status: string; cases_changed: number }>('/api/calibration/decide', {

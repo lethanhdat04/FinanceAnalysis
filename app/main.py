@@ -1,5 +1,6 @@
 """API của ứng dụng hỗ trợ kiểm tra giao dịch. Chạy: .venv/Scripts/python -m uvicorn app.main:app --reload"""
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
@@ -16,6 +17,7 @@ from src.labels import GROUPS
 from src.rules import RULE_NAMES
 
 LEVEL_ORDER = {'Cảnh báo cao': 0, 'Cần review': 1, 'Bình thường': 2}   # Bình thường: đã hạ mức do hiệu chỉnh
+RECEIPT_DIR = Path(__file__).resolve().parents[1] / 'data' / 'receipts'   # ảnh chứng từ đã nộp (không đưa vào git)
 ROLES = {'ke_toan': 'Kế toán', 'quan_ly': 'Quản lý'}
 
 
@@ -185,6 +187,72 @@ def explain(case_id: str, body: ExplainIn, s: Session = Depends(get_session), sv
     s.add(AuditLog(case_id=case.id, user=body.user, action='sinh_giai_thich', detail={'model': out['model']}))
     s.commit()
     return {'cached': False, **out}
+
+
+class ReceiptIn(BaseModel):
+    user: str
+    txn_id: str
+    filename: str = ''
+    media_type: str
+    data_base64: str
+
+
+RECEIPT_TYPES = {'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp'}
+MAX_RECEIPT_BYTES = 8 * 1024 * 1024
+
+
+@app.post('/api/cases/{case_id:path}/receipts')
+def upload_receipt(case_id: str, body: ReceiptIn, s: Session = Depends(get_session)):
+    """Nộp ảnh chứng từ cho một giao dịch của hồ sơ (R01): LLM chép thông tin, code kiểm tra (src/receipt.py)."""
+    import base64
+    import binascii
+    import uuid
+
+    from src.receipt import assess, extract_receipt
+
+    case = get_case(s, case_id)
+    if body.txn_id not in case_txn_ids(s, case_id):
+        raise HTTPException(422, f'Giao dịch {body.txn_id} không thuộc hồ sơ {case_id}')
+    if body.media_type not in RECEIPT_TYPES:
+        raise HTTPException(422, 'Chỉ nhận ảnh JPG, PNG hoặc WEBP')
+    try:
+        data = base64.b64decode(body.data_base64, validate=True)
+    except (binascii.Error, ValueError):
+        raise HTTPException(422, 'Dữ liệu ảnh không hợp lệ')
+    if not data or len(data) > MAX_RECEIPT_BYTES:
+        raise HTTPException(413, 'Ảnh rỗng hoặc lớn hơn 8 MB')
+    try:
+        from io import BytesIO
+
+        from PIL import Image
+        with Image.open(BytesIO(data)) as im:
+            im.verify()
+    except Exception:                                   # không phải ảnh, ảnh hỏng, ảnh quá nhiều điểm ảnh
+        raise HTTPException(422, 'Không đọc được tệp ảnh. Hãy chọn ảnh JPG, PNG hoặc WEBP khác.')
+    txn = s.get(Transaction, body.txn_id)
+    folder = RECEIPT_DIR / case.id.replace('|', '_')
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f'{uuid.uuid4().hex[:12]}.{RECEIPT_TYPES[body.media_type]}'
+    path.write_bytes(data)
+    s.commit()          # trả kết nối về pool trong lúc chờ LLM đọc ảnh
+    try:
+        read = extract_receipt(data, body.media_type)
+    except Exception as e:                              # LLM không dùng được, từ chối ảnh, trả JSON hỏng...
+        path.unlink(missing_ok=True)
+        s.add(AuditLog(case_id=case.id, user=body.user, action='kiem_tra_chung_tu_loi',
+                       detail={'txn_id': body.txn_id, 'error': f'{type(e).__name__}: {e}'[:300]}))
+        s.commit()
+        if isinstance(e, RuntimeError):
+            raise HTTPException(503, f'Dịch vụ đọc ảnh tạm thời không dùng được: {e}')
+        raise HTTPException(502, 'Không đọc được chứng từ từ ảnh này. Thử ảnh rõ hơn hoặc chụp lại.')
+    result = assess(read['fields'], {'amount': txn.amount, 'tx_date': txn.tx_date, 'merchant': txn.merchant})
+    payload = {'txn_id': body.txn_id, 'file': path.relative_to(RECEIPT_DIR).as_posix(), 'filename': body.filename,
+               'fields': read['fields'], **result, 'latency_s': read['latency_s'], 'usage': read['usage']}
+    s.add(Explanation(case_id=case.id, kind='chung_tu', model=read['model'] or '', payload=payload))
+    s.add(AuditLog(case_id=case.id, user=body.user, action='kiem_tra_chung_tu',
+                   detail={'txn_id': body.txn_id, 'ket_luan': result['ket_luan'], 'file': payload['file']}))
+    s.commit()
+    return payload
 
 
 class ActionIn(BaseModel):

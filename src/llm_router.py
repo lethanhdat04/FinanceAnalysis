@@ -25,6 +25,7 @@ LLM_PROVIDER = auto (Claude rồi Groq) | claude | groq.
 import json
 import logging
 import os
+import re
 import time
 from types import SimpleNamespace as NS
 
@@ -50,6 +51,24 @@ def to_claude_tools(tools: list[dict]) -> list[dict]:
              'input_schema': t['function']['parameters']} for t in tools or []]
 
 
+def _claude_content(content):
+    """Nội dung tin nhắn user dạng OpenAI -> Claude. Chuỗi giữ nguyên; phần ảnh 'image_url' với data URL base64
+    (dùng khi đọc hóa đơn) đổi thành khối 'image' của Claude."""
+    if not isinstance(content, list):
+        return content
+    out = []
+    for part in content:
+        if part.get('type') == 'image_url':
+            url = part['image_url']['url']
+            m = re.match(r'data:([^;]+);base64,(.*)', url, re.S)
+            if not m:
+                raise ValueError('Chỉ hỗ trợ ảnh dạng data URL base64')
+            out.append({'type': 'image', 'source': {'type': 'base64', 'media_type': m.group(1), 'data': m.group(2)}})
+        else:
+            out.append(part)
+    return out
+
+
 def to_claude_messages(messages: list[dict], raw_turns: dict) -> tuple[str, list[dict]]:
     """Hội thoại dạng OpenAI -> (system, messages của Claude). Kết quả công cụ liên tiếp gộp vào MỘT tin nhắn user."""
     system = '\n\n'.join(m['content'] for m in messages if m['role'] == 'system' and m.get('content'))
@@ -59,7 +78,7 @@ def to_claude_messages(messages: list[dict], raw_turns: dict) -> tuple[str, list
         if role == 'system':
             continue
         if role == 'user':
-            out.append({'role': 'user', 'content': m['content']})
+            out.append({'role': 'user', 'content': _claude_content(m['content'])})
         elif role == 'tool':
             block = {'type': 'tool_result', 'tool_use_id': m['tool_call_id'], 'content': m.get('content') or ''}
             if out and out[-1]['role'] == 'user' and isinstance(out[-1]['content'], list) \
