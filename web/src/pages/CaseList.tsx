@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { api, caseUrl, fmtDate, fmtMonth, money } from '../api'
-import { ErrorNote, LevelTag, RuleCodes, StatusText } from '../components'
+import { ErrorNote, LevelTag, RuleCodes, Skeleton, StatusText } from '../components'
 
 const PAGE_SIZE = 25
 const FILTERS = ['level', 'status', 'kind', 'month', 'rule', 'q'] as const
@@ -44,6 +44,13 @@ export default function CaseList() {
         </p>
       </header>
 
+      {stats.isPending && (
+        <div className="tally" aria-hidden="true">
+          {Array.from({ length: 5 }, (_, i) => (
+            <div key={i} className="tally-skeleton" />
+          ))}
+        </div>
+      )}
       {stats.data && (
         <dl className="tally">
           <div>
@@ -137,6 +144,7 @@ export default function CaseList() {
       </form>
 
       {list.error && <ErrorNote error={list.error} />}
+      {list.isPending && <Skeleton lines={8} label="Đang tải danh sách hồ sơ" />}
 
       {list.data && (
         <>

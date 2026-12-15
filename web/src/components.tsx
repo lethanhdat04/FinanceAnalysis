@@ -1,6 +1,22 @@
 import { Component, type ReactNode } from 'react'
 import { ApiError } from './api'
 
+/** Icon SVG trong public/icons, tô bằng màu chữ (CSS mask). */
+export function Icon({ name }: { name: string }) {
+  return <span className="icon" style={{ ['--icon' as string]: `url(/icons/${name}.svg)` }} aria-hidden="true" />
+}
+
+/** Khung xương giữ chỗ khi dữ liệu đang tải (tránh trang bị nhảy bố cục). */
+export function Skeleton({ lines = 3, label }: { lines?: number; label: string }) {
+  return (
+    <div className="skeleton" role="status" aria-label={label}>
+      {Array.from({ length: lines }, (_, i) => (
+        <span key={i} className="skeleton-line" style={{ width: `${92 - ((i * 17) % 35)}%` }} />
+      ))}
+    </div>
+  )
+}
+
 export function LevelTag({ level }: { level: string }) {
   const cls = level === 'Cảnh báo cao' ? 'tag tag-high' : level === 'Cần review' ? 'tag tag-review' : 'tag'
   return <span className={cls}>{level}</span>

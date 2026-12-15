@@ -48,7 +48,7 @@ export default function AgentPanel({ d, meta }: { d: CaseDetail; meta: Meta }) {
     <Section
       title="Hồ sơ điều tra của agent"
       aside={
-        <button type="button" className="btn-quiet" disabled={running} onClick={() => start.mutate()}>
+        <button type="button" className="btn" disabled={running} aria-busy={running} onClick={() => start.mutate()}>
           {running ? 'Agent đang điều tra…' : saved ? 'Điều tra lại' : 'Cho agent điều tra'}
         </button>
       }

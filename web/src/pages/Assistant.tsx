@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import Markdown from 'react-markdown'
 import { api, type ChatReply } from '../api'
-import { ErrorNote } from '../components'
+import { ErrorNote, Skeleton } from '../components'
 import { useUser } from '../user'
 
 const TOOL_LABEL: Record<string, string> = {
@@ -18,6 +18,22 @@ const EXAMPLES = [
   'Mua hàng trên Amazon thì xác định loại chi phí thế nào theo quy chế?',
   'Người chi của giao dịch 202605-010177 thường mua gì?',
 ]
+// gợi ý cho ô nhập: Tab điền câu gợi ý, mũi tên xuống / lên đổi câu
+const SUGGESTIONS = [
+  'Ngân sách văn phòng phẩm của đơn vị 01000 tháng 8/2026 còn bao nhiêu?',
+  ...EXAMPLES,
+  'Quy chế yêu cầu chứng từ gì với khoản chi lớn có mô tả chung chung?',
+]
+
+/** Tab: ô trống thì điền gợi ý đang hiện, gõ dở đầu một gợi ý thì điền nốt. Ô đã là một câu gợi ý hoặc câu tự gõ thì
+ *  trả null để Tab chuyển focus như bình thường (không nhốt người dùng bàn phím trong ô hỏi). */
+function tabSuggestion(text: string, idx: number): number | null {
+  const t = text.trim().toLowerCase()
+  if (!t) return idx
+  if (SUGGESTIONS.some((s) => s.toLowerCase() === t)) return null
+  const hit = SUGGESTIONS.findIndex((s) => s.toLowerCase().startsWith(t))
+  return hit >= 0 ? hit : null
+}
 
 type Turn = { q: string; reply?: ChatReply; error?: unknown }
 
@@ -33,6 +49,7 @@ export default function Assistant() {
   const qc = useQueryClient()
   const [turns, setTurns] = useState<Turn[]>([])
   const [text, setText] = useState('')
+  const [hint, setHint] = useState(0)                 // gợi ý đang hiện ở placeholder
   const [confirmed, setConfirmed] = useState<Record<string, number>>({})
 
   const ask = useMutation({
@@ -71,7 +88,7 @@ export default function Assistant() {
           <div className="examples">
             <p>Thử hỏi:</p>
             {EXAMPLES.map((e) => (
-              <button key={e} type="button" className="btn-quiet" onClick={() => submit(e)}>
+              <button key={e} type="button" className="btn chip" onClick={() => submit(e)}>
                 {e}
               </button>
             ))}
@@ -80,7 +97,7 @@ export default function Assistant() {
         {turns.map((t, i) => (
           <article key={i} className="turn">
             <p className="q">{t.q}</p>
-            {!t.reply && !t.error && <p className="muted">Đang tra cứu…</p>}
+            {!t.reply && !t.error && <Skeleton lines={3} label="Trợ lý đang tra cứu" />}
             {t.error !== undefined && <ErrorNote error={t.error} />}
             {t.reply && (
               <div className="a">
@@ -146,9 +163,31 @@ export default function Assistant() {
           id="ask-input"
           rows={2}
           value={text}
-          placeholder="Ví dụ: ngân sách văn phòng phẩm của đơn vị 01000 tháng 8/2026 còn bao nhiêu?"
+          placeholder={`Ví dụ: ${SUGGESTIONS[hint]}`}
+          aria-describedby="ask-hint"
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
+            if (e.key === 'Tab' && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey) {
+              const i = tabSuggestion(text, hint)
+              if (i === null) return                    // Tab chuyển focus như bình thường
+              e.preventDefault()
+              setText(SUGGESTIONS[i])
+              setHint(i)
+              return
+            }
+            const cur = SUGGESTIONS.indexOf(text)
+            if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && cur >= 0) {   // ô đang là câu gợi ý: đổi câu
+              e.preventDefault()
+              const i = (cur + (e.key === 'ArrowDown' ? 1 : SUGGESTIONS.length - 1)) % SUGGESTIONS.length
+              setText(SUGGESTIONS[i])
+              setHint(i)
+              return
+            }
+            if (e.key === 'Escape' && text) {
+              e.preventDefault()
+              setText('')
+              return
+            }
             if (e.key === 'Enter' && !e.shiftKey) {
               e.preventDefault()
               submit(text)
@@ -158,6 +197,20 @@ export default function Assistant() {
         <button type="submit" className="btn-primary" disabled={ask.isPending || !text.trim()}>
           Gửi câu hỏi
         </button>
+        <p className="ask-hint" id="ask-hint">
+          <span>
+            <kbd>Tab</kbd> điền câu gợi ý, <kbd>↓</kbd> <kbd>↑</kbd> đổi câu
+          </span>
+          <span>
+            <kbd>Esc</kbd> xóa
+          </span>
+          <span>
+            <kbd>Enter</kbd> gửi
+          </span>
+          <span>
+            <kbd>Shift</kbd> + <kbd>Enter</kbd> xuống dòng
+          </span>
+        </p>
       </form>
     </>
   )

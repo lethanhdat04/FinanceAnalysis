@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { api, fmtDate, money, type CaseDetail as Detail, type Explanation, type Meta, type RuleHit } from '../api'
-import { ErrorNote, LevelTag, RuleCodes, Section, StatusText } from '../components'
+import { api, fmtDate, money, type CaseDetail as Detail, type Explanation, type Meta, type ReceiptResult, type RuleHit } from '../api'
+import { ErrorNote, LevelTag, RuleCodes, Section, Skeleton, StatusText } from '../components'
 import { useUser } from '../user'
 import AgentPanel from './AgentPanel'
 
@@ -16,7 +16,7 @@ export default function CaseDetail() {
   const detail = useQuery({ queryKey: ['case', id, user.role], queryFn: () => api.caseDetail(id, user.role) })
 
   if (detail.error) return <ErrorNote error={detail.error} />
-  if (!detail.data || !meta.data) return <p className="muted">Đang tải hồ sơ…</p>
+  if (!detail.data || !meta.data) return <Skeleton lines={10} label="Đang tải hồ sơ" />
   const d = detail.data
   const c = d.case
 
@@ -63,6 +63,7 @@ export default function CaseDetail() {
           <Findings d={d} meta={meta.data} />
           <AiMemo d={d} />
           <AgentPanel key={c.id} d={d} meta={meta.data} />
+          <Receipts key={`r${c.id}`} d={d} />
           <Transactions d={d} meta={meta.data} />
         </div>
         <aside className="case-side">
@@ -181,12 +182,13 @@ function AiMemo({ d }: { d: Detail }) {
     <Section
       title="Giải thích của AI"
       aside={
-        <button type="button" className="btn-quiet" disabled={mut.isPending} onClick={() => mut.mutate(Boolean(e))}>
+        <button type="button" className="btn" disabled={mut.isPending} aria-busy={mut.isPending} onClick={() => mut.mutate(Boolean(e))}>
           {mut.isPending ? 'Đang tạo giải thích…' : e ? 'Tạo lại giải thích' : 'Tạo giải thích'}
         </button>
       }
     >
       {mut.error && <ErrorNote error={mut.error} />}
+      {mut.isPending && <Skeleton lines={6} label="AI đang viết giải thích, thường mất 10–30 giây" />}
       {!e && !mut.isPending && (
         <p className="empty">
           Chưa có giải thích. AI sẽ đọc kết quả ở trên cùng các điều quy chế liên quan, rồi nêu lý do, thông tin cần kiểm tra và
@@ -429,5 +431,119 @@ function History({ d, meta }: { d: Detail; meta: Meta }) {
         </>
       )}
     </section>
+  )
+}
+
+// ---------------------------------------------------------------- chứng từ (R01): LLM chép thông tin, code kiểm tra
+const VERDICT = {
+  khop: { label: 'Khớp', cls: 'tag-ok' },
+  can_xem: { label: 'Cần xem', cls: 'tag-review' },
+  thieu_thong_tin: { label: 'Thiếu thông tin', cls: 'tag-muted' },
+} as const
+const CHECK_MARK = { dat: '✓', khong_dat: '✗', khong_xac_dinh: '?' } as const
+
+function readBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader()
+    r.onload = () => resolve(String(r.result).split(',')[1] ?? '')
+    r.onerror = () => reject(new Error('Không đọc được tệp ảnh'))
+    r.readAsDataURL(file)
+  })
+}
+
+const MAX_RECEIPT_MB = 8   // khớp MAX_RECEIPT_BYTES ở app/main.py
+
+function Receipts({ d }: { d: Detail }) {
+  const qc = useQueryClient()
+  const { user } = useUser()
+  const [txnId, setTxnId] = useState(d.transactions[0]?.txn_id ?? '')
+  const [file, setFile] = useState<File | null>(null)
+  const [inputKey, setInputKey] = useState(0)           // đổi key để xóa tên tệp cũ trong ô chọn sau khi nộp
+  const done = d.explanations.filter((e) => e.kind === 'chung_tu') as unknown as ReceiptResult[]
+  const mut = useMutation({
+    mutationFn: async () => {
+      if (!file) throw new Error('Chọn ảnh chứng từ trước')
+      return api.uploadReceipt(d.case.id, {
+        user: user.id, txn_id: txnId, filename: file.name, media_type: file.type, data_base64: await readBase64(file),
+      })
+    },
+    onSuccess: () => {
+      setFile(null)
+      setInputKey((k) => k + 1)
+      qc.invalidateQueries({ queryKey: ['case', d.case.id] })
+    },
+  })
+  const tooBig = file !== null && file.size > MAX_RECEIPT_MB * 1024 * 1024
+  return (
+    <Section title="Chứng từ">
+      <p className="muted">
+        Nộp ảnh hóa đơn cho một giao dịch: AI chỉ chép thông tin trên ảnh, hệ thống tự đối chiếu số tiền, ngày, người bán,
+        phép cộng các dòng hàng và mô tả mặt hàng (làm rõ R01).
+      </p>
+      <div className="receipt-form">
+        {d.transactions.length > 1 && (
+          <label>
+            Giao dịch
+            <select value={txnId} onChange={(e) => setTxnId(e.target.value)}>
+              {d.transactions.map((t) => (
+                <option key={t.txn_id} value={t.txn_id}>
+                  {t.txn_id} · {t.merchant} · {money(t.amount)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <label>
+          Ảnh chứng từ (JPG, PNG, WEBP)
+          <input
+            key={inputKey}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={(e) => {
+              mut.reset()
+              setFile(e.target.files?.[0] ?? null)
+            }}
+          />
+        </label>
+        <button type="button" className="btn-primary" disabled={!file || tooBig || mut.isPending} aria-busy={mut.isPending} onClick={() => mut.mutate()}>
+          {mut.isPending ? 'Đang đọc chứng từ…' : 'Kiểm tra chứng từ'}
+        </button>
+      </div>
+      {tooBig && (
+        <p className="warn-text" role="alert">
+          Ảnh lớn hơn {MAX_RECEIPT_MB} MB. Hãy chụp lại với độ phân giải thấp hơn hoặc nén ảnh trước khi nộp.
+        </p>
+      )}
+      {mut.error && <ErrorNote error={mut.error} />}
+      {done.map((r, i) => (
+        <article key={r.id ?? i} className="receipt">
+          <header>
+            <span className={`tag ${VERDICT[r.ket_luan].cls}`}>{VERDICT[r.ket_luan].label}</span>
+            <span>
+              Giao dịch {r.txn_id}
+              {r.filename && <span className="muted"> · {r.filename}</span>}
+            </span>
+          </header>
+          <p className="muted">
+            Đọc được: {r.fields.nguoi_ban || 'không rõ người bán'} · {r.fields.ngay || 'không rõ ngày'} · tổng{' '}
+            {r.fields.tong_tien || '?'} {r.fields.don_vi_tien} · {r.fields.dong_hang.length} dòng hàng
+          </p>
+          <ul className="checks">
+            {r.kiem_tra.map((c) => (
+              <li key={c.ma} className={c.trang_thai}>
+                <span className="mark">{CHECK_MARK[c.trang_thai]}</span>
+                <strong>{c.ten}</strong> <span className="muted">{c.chi_tiet}</span>
+              </li>
+            ))}
+          </ul>
+          {r.dau_hieu_chinh_sua.length > 0 && (
+            <p className="warn-text">Dấu hiệu chỉnh sửa AI nhìn thấy: {r.dau_hieu_chinh_sua.join('; ')}</p>
+          )}
+          <footer className="muted">
+            {r.model}, {r.latency_s.toLocaleString('vi-VN')} giây. Chứng từ cần xem không có nghĩa là gian lận.
+          </footer>
+        </article>
+      ))}
+    </Section>
   )
 }
