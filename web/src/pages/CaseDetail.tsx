@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, fmtDate, money, type CaseDetail as Detail, type Explanation, type Meta, type ReceiptResult, type RuleHit } from '../api'
-import { ErrorNote, LevelTag, RuleCodes, Section, Skeleton, StatusText } from '../components'
+import { ErrorNote, LevelTag, PolicyNotes, RuleCodes, Section, Skeleton, StatusText } from '../components'
 import { useUser } from '../user'
 import AgentPanel from './AgentPanel'
 
@@ -14,6 +14,7 @@ export default function CaseDetail() {
   const { user } = useUser()
   const meta = useQuery({ queryKey: ['meta'], queryFn: api.meta })
   const detail = useQuery({ queryKey: ['case', id, user.role], queryFn: () => api.caseDetail(id, user.role) })
+  const [tab, setTab] = useState<TabId>('ai')
 
   if (detail.error) return <ErrorNote error={detail.error} />
   if (!detail.data || !meta.data) return <Skeleton lines={10} label="Đang tải hồ sơ" />
@@ -61,10 +62,20 @@ export default function CaseDetail() {
       <div className="case-grid">
         <div className="case-main">
           <Findings d={d} meta={meta.data} />
-          <AiMemo d={d} />
-          <AgentPanel key={c.id} d={d} meta={meta.data} />
-          <Receipts key={`r${c.id}`} d={d} />
-          <Transactions d={d} meta={meta.data} />
+          <Tabs tab={tab} setTab={setTab} d={d} />
+          {/* giữ các tab đã mở trong DOM (ẩn bằng hidden) để job agent đang chạy không bị ngắt khi chuyển tab */}
+          <div role="tabpanel" id="panel-ai" aria-labelledby="tab-ai" hidden={tab !== 'ai'}>
+            <AiMemo d={d} />
+          </div>
+          <div role="tabpanel" id="panel-agent" aria-labelledby="tab-agent" hidden={tab !== 'agent'}>
+            <AgentPanel key={c.id} d={d} meta={meta.data} />
+          </div>
+          <div role="tabpanel" id="panel-receipt" aria-labelledby="tab-receipt" hidden={tab !== 'receipt'}>
+            <Receipts key={`r${c.id}`} d={d} />
+          </div>
+          <div role="tabpanel" id="panel-txn" aria-labelledby="tab-txn" hidden={tab !== 'txn'}>
+            <Transactions d={d} meta={meta.data} />
+          </div>
         </div>
         <aside className="case-side">
           <ActionPanel key={`${c.id}|${user.role}`} d={d} meta={meta.data} />
@@ -72,6 +83,57 @@ export default function CaseDetail() {
         </aside>
       </div>
     </>
+  )
+}
+
+// ---------------------------------------------------------------- các tab nội dung
+const TABS = [
+  { id: 'ai', label: 'Giải thích AI' },
+  { id: 'agent', label: 'Agent điều tra' },
+  { id: 'receipt', label: 'Chứng từ' },
+  { id: 'txn', label: 'Giao dịch' },
+] as const
+type TabId = (typeof TABS)[number]['id']
+
+function Tabs({ tab, setTab, d }: { tab: TabId; setTab: (t: TabId) => void; d: Detail }) {
+  const count: Record<TabId, string> = {
+    ai: d.explanations.some((e) => e.kind === 'giai_thich') ? '✓' : '',
+    agent: d.explanations.some((e) => e.kind === 'dieu_tra') ? '✓' : '',
+    receipt: String(d.explanations.filter((e) => e.kind === 'chung_tu').length || ''),
+    txn: String(d.transactions.length),
+  }
+  const move = (dir: number) => {
+    const i = (TABS.findIndex((t) => t.id === tab) + dir + TABS.length) % TABS.length
+    setTab(TABS[i].id)
+    document.getElementById(`tab-${TABS[i].id}`)?.focus()
+  }
+  return (
+    <div
+      className="tabs"
+      role="tablist"
+      aria-label="Nội dung hồ sơ"
+      onKeyDown={(e) => {
+        if (e.key === 'ArrowRight') move(1)
+        if (e.key === 'ArrowLeft') move(-1)
+      }}
+    >
+      {TABS.map((t) => (
+        <button
+          key={t.id}
+          id={`tab-${t.id}`}
+          type="button"
+          role="tab"
+          className="tab"
+          aria-selected={tab === t.id}
+          aria-controls={`panel-${t.id}`}
+          tabIndex={tab === t.id ? 0 : -1}
+          onClick={() => setTab(t.id)}
+        >
+          {t.label}
+          {count[t.id] && <span className="tab-count">{count[t.id]}</span>}
+        </button>
+      ))}
+    </div>
   )
 }
 
@@ -220,18 +282,7 @@ function AiMemo({ d }: { d: Detail }) {
               {e.explanation.next_steps.map((x, i) => <li key={i}>{x}</li>)}
             </ol>
           </div>
-          <aside className="memo-margin" aria-label="Căn cứ quy chế">
-            {e.explanation.citations.map((c, i) => (
-              <figure key={i} className="note">
-                <figcaption>
-                  Điều {Number(c.article_id.slice(1))}
-                  {e.articles?.[c.article_id] && <span>{e.articles[c.article_id].title.replace(/^Điều \d+\.\s*/, '')}</span>}
-                </figcaption>
-                <blockquote>{c.quote}</blockquote>
-              </figure>
-            ))}
-            {e.explanation.citations.length === 0 && <p className="muted">Không có trích dẫn hợp lệ.</p>}
-          </aside>
+          <PolicyNotes citations={e.explanation.citations} articles={e.articles} />
           <footer className="memo-foot">
             <span>
               {e.model}, {e.latency_s.toLocaleString('vi-VN')} giây

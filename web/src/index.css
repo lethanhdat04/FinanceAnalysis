@@ -42,6 +42,9 @@
   --danger-ink: #873e4c;
   --icon-chevron: url('/icons/select-chevron.svg');
   --field-rim: #747f79;               /* viền ô nhập: tương phản >= 3:1 với nền lõm */
+  --card: #fbfcfa;                    /* thẻ nội dung: phẳng, sáng hơn nền panel */
+  --card-line: #d6ddd8;
+  --card-shadow-soft: 0 1px 2px #405a4814;
 
   --raised-face: linear-gradient(148deg, var(--face-light), var(--face-shade));
   --recessed-face: linear-gradient(148deg, var(--recess-shade), var(--recess-light));
@@ -105,6 +108,9 @@
   --danger-ink: #f6c5cb;
   --icon-chevron: url('/icons/select-chevron-dark.svg');
   --field-rim: #66778a;
+  --card: #1f2224;
+  --card-line: #2e3740;
+  --card-shadow-soft: none;
   --action-face: linear-gradient(148deg, color-mix(in srgb, var(--accent) 72%, white), var(--accent) 45%, var(--accent-hover));
 }
 
@@ -157,7 +163,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; color: var(--action-ink);
   background: var(--action-face); box-shadow: var(--button-shadow);
 }
-.brand-mark .icon { width: 18px; height: 18px; }
+.brand-mark { font-weight: 700; font-size: 13px; letter-spacing: 0.02em; }
 .dock-links { display: grid; gap: 12px; padding-top: 6px; border-top: 1px solid var(--line); }
 .dock-link {
   position: relative; display: grid; place-items: center; width: 44px; height: 44px; padding: 0;
@@ -576,3 +582,64 @@ kbd {
   .tag, .codes abbr, .dock-link, .btn, .btn-primary, .ledger, .tally > div { border-color: CanvasText; }
 }
 .chip { min-height: 2.25rem; padding: 0.4rem 0.9rem; border-radius: 999px; font-size: var(--step--1); white-space: normal; text-align: left; }
+
+/* ================================================================ làm gọn: chỉ dock, nút, ô nhập, tab mang hiệu ứng nổi/lõm;
+   thẻ nội dung phẳng trên nền sáng hơn để nội dung nổi bật, không còn nhiều lớp bóng chồng nhau */
+.tally > div, .ledger, .case-head, .findings, .memo, .panel, .receipt, .receipt-form, .calib-list > li,
+.turn .a, .skeleton, .agent-live {
+  background: var(--card); border: 1px solid var(--card-line); box-shadow: var(--card-shadow-soft);
+}
+.memo-margin, .signal, .recommend {
+  background: var(--surface); border: 0; box-shadow: none;
+}
+.signal { border-left: 3px solid var(--accent); border-radius: 0 var(--r) var(--r) 0; }
+.signal-lowered { border-left-color: var(--muted); }
+.memo-margin { border-radius: var(--r); }
+.margin-title { margin: 0; font-size: 12px; font-weight: 650; color: var(--muted); }
+.note figcaption { font-size: 13px; }
+.note blockquote + blockquote { margin-top: 0.5rem; }
+.error, .notice, .proposal { box-shadow: none; }
+.tag, .codes abbr, .src, .assess { background: var(--tint); border: 0; box-shadow: none; }
+.tag { font-size: 12.5px; padding: 3px 10px; }
+.codes abbr, .src, .assess { font-size: 12px; }
+.hint, .sub, .count, .finding-sev, .evidence { font-size: 13px; }
+.findings li::before { width: 3px; }
+.case-head { padding: 18px 22px; }
+.case-head .facts { margin-top: 0.9rem; padding-top: 0.9rem; }
+.section { margin-bottom: 1.75rem; }
+
+/* tab nội dung hồ sơ: một thanh chọn lõm, tab đang chọn nổi lên */
+.tabs {
+  display: flex; flex-wrap: wrap; gap: 4px; width: fit-content; max-width: 100%; margin: 0.25rem 0 1.25rem; padding: 4px;
+  border-radius: 14px; background: var(--recessed); box-shadow: var(--inset-shadow);
+}
+.tab {
+  display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border: 1px solid transparent; border-radius: 10px;
+  background: transparent; color: var(--muted); font-size: 14px; font-weight: 550; cursor: pointer;
+}
+.tab:hover { color: var(--ink); }
+.tab[aria-selected='true'] { color: var(--ink); background: var(--raised); box-shadow: var(--button-shadow); }
+.tab-count {
+  min-width: 1.4rem; padding: 0 6px; border-radius: 999px; text-align: center; font-size: 12px; font-weight: 650;
+  color: var(--accent); background: var(--info-bg);
+}
+[role='tabpanel'] > .section:first-child { margin-top: 0; }
+
+/* bộ lọc một hàng trên màn hình rộng */
+@media (min-width: 1200px) {
+  .filters { display: grid; grid-template-columns: minmax(15rem, 2fr) repeat(5, minmax(7.5rem, 1fr)); }
+  .filters input[type='search'], .filters select { width: 100%; }
+}
+
+/* trang trống: nói rõ vì sao trống và làm gì tiếp */
+.empty-state {
+  display: grid; justify-items: center; gap: 0.6rem; max-width: 34rem; margin: 3rem auto; padding: 2.5rem 2rem;
+  text-align: center; border: 1px dashed var(--card-line); border-radius: var(--r-lg); background: var(--card);
+}
+.empty-state .icon { width: 28px; height: 28px; color: var(--accent); }
+.empty-state h2 { font-size: var(--step-1); }
+.empty-state p { margin: 0 0 0.5rem; color: var(--muted); }
+.empty-state .btn-primary { text-decoration: none; }
+/* trong tab, tiêu đề mục trùng với tên tab: chỉ giữ cho trình đọc màn hình, nút thao tác dồn sang phải */
+[role='tabpanel'] .section-head h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+[role='tabpanel'] .section-head { justify-content: flex-end; margin-top: -0.5rem; }

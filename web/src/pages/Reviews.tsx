@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { api, caseUrl, fmtDate } from '../api'
-import { ErrorNote } from '../components'
+import { ErrorNote, Icon } from '../components'
 
 const SOURCE = { tro_ly: 'Trợ lý', nguoi_dung: 'Người dùng', agent: 'Agent điều tra' } as Record<string, string>
 
@@ -15,7 +15,16 @@ export default function Reviews() {
       </header>
       {q.error && <ErrorNote error={q.error} />}
       {q.data && q.data.length === 0 && (
-        <p className="empty">Chưa có yêu cầu nào. Hỏi trợ lý về một giao dịch và xác nhận đề xuất để tạo yêu cầu.</p>
+        <div className="empty-state">
+          <Icon name="check" />
+          <h2>Chưa có yêu cầu review nào</h2>
+          <p>
+            Yêu cầu được tạo khi bạn xác nhận đề xuất của trợ lý tra cứu, hoặc bản nháp trong hồ sơ điều tra của agent.
+          </p>
+          <Link to="/tro-ly" className="btn-primary">
+            Mở trợ lý tra cứu
+          </Link>
+        </div>
       )}
       {q.data && q.data.length > 0 && (
         <table className="ledger">

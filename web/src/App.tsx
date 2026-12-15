@@ -49,7 +49,7 @@ export default function App() {
       </a>
       <nav className="dock" aria-label="Điều hướng chính">
         <span className="brand-mark" aria-hidden="true">
-          <Icon name="check" />
+          KS
         </span>
         <div className="dock-links">
           {NAV.map((n) => (

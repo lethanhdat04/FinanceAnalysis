@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { agentApi, type AgentJob, type AgentRun, type CaseDetail, type Meta } from '../api'
-import { ErrorNote, Section } from '../components'
+import { ErrorNote, PolicyNotes, Section } from '../components'
 import { useUser } from '../user'
 
 const ASSESSMENT = {
@@ -157,17 +157,7 @@ function Report({ run, d, meta }: { run: AgentRun; d: CaseDetail; meta: Meta }) 
           </div>
         )}
       </div>
-      <aside className="memo-margin" aria-label="Căn cứ quy chế">
-        {r.citations.map((c, i) => (
-          <figure key={i} className="note">
-            <figcaption>
-              Điều {Number(c.article_id.slice(1))}
-              {run.articles?.[c.article_id] && <span>{run.articles[c.article_id].title.replace(/^Điều \d+\.\s*/, '')}</span>}
-            </figcaption>
-            <blockquote>{c.quote}</blockquote>
-          </figure>
-        ))}
-      </aside>
+      <PolicyNotes citations={r.citations} articles={run.articles} />
       <footer className="memo-foot">
         <details>
           <summary>

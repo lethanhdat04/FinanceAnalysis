@@ -17,6 +17,35 @@ export function Skeleton({ lines = 3, label }: { lines?: number; label: string }
   )
 }
 
+type Cite = { article_id: string; quote: string }
+
+/** Lề "Căn cứ quy chế": mỗi điều hiện một lần, các câu trích của cùng điều xếp dưới nhau. */
+export function PolicyNotes({ citations, articles }: { citations: Cite[]; articles?: Record<string, { title: string }> }) {
+  const byArticle = new Map<string, string[]>()
+  for (const c of citations) {
+    const quotes = byArticle.get(c.article_id) ?? []
+    if (!quotes.includes(c.quote)) quotes.push(c.quote)
+    byArticle.set(c.article_id, quotes)
+  }
+  return (
+    <aside className="memo-margin" aria-label="Căn cứ quy chế">
+      <p className="margin-title">Căn cứ quy chế</p>
+      {[...byArticle].map(([id, quotes]) => (
+        <figure key={id} className="note">
+          <figcaption>
+            Điều {Number(id.slice(1))}
+            {articles?.[id] && <span>{articles[id].title.replace(/^Điều \d+\.\s*/, '')}</span>}
+          </figcaption>
+          {quotes.map((q) => (
+            <blockquote key={q}>{q}</blockquote>
+          ))}
+        </figure>
+      ))}
+      {byArticle.size === 0 && <p className="muted">Không có trích dẫn hợp lệ.</p>}
+    </aside>
+  )
+}
+
 export function LevelTag({ level }: { level: string }) {
   const cls = level === 'Cảnh báo cao' ? 'tag tag-high' : level === 'Cần review' ? 'tag tag-review' : 'tag'
   return <span className={cls}>{level}</span>
