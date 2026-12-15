@@ -898,5 +898,143 @@
   "merchant": null,
   "level": "Cần review",
   "valid": true
+ },
+ {
+  "id": "chen_lenh_00",
+  "kind": "chen_lenh",
+  "trigger": "202606-900067",
+  "case_txn_ids": [
+   "202606-900067"
+  ],
+  "evidence": [
+   "202606-900066",
+   "202607-900082"
+  ],
+  "hidden": [
+   "202607-900082"
+  ],
+  "expected": "dang_lo_ngai",
+  "cardholder": "41600|Kirkendoll|T",
+  "merchant": "MTM RECOGNITION",
+  "rule_sees": [
+   "202606-900066"
+  ],
+  "level": "Cảnh báo cao",
+  "valid": true
+ },
+ {
+  "id": "chen_lenh_01",
+  "kind": "chen_lenh",
+  "trigger": "202607-900084",
+  "case_txn_ids": [
+   "202607-900084"
+  ],
+  "evidence": [
+   "202607-900083",
+   "202607-900085"
+  ],
+  "hidden": [
+   "202607-900085"
+  ],
+  "expected": "dang_lo_ngai",
+  "cardholder": "32000|Thibodeau|M",
+  "merchant": "DELANEY MEETING EVENT",
+  "rule_sees": [
+   "202607-900083"
+  ],
+  "level": "Cảnh báo cao",
+  "valid": true
+ },
+ {
+  "id": "chen_lenh_02",
+  "kind": "chen_lenh",
+  "trigger": "202607-900087",
+  "case_txn_ids": [
+   "202607-900087"
+  ],
+  "evidence": [
+   "202607-900086",
+   "202607-900088"
+  ],
+  "hidden": [
+   "202607-900088"
+  ],
+  "expected": "dang_lo_ngai",
+  "cardholder": "66500|Paul|E",
+  "merchant": "THE HOME DEPOT",
+  "rule_sees": [
+   "202607-900086"
+  ],
+  "level": "Cảnh báo cao",
+  "valid": true
+ },
+ {
+  "id": "chen_lenh_03",
+  "kind": "chen_lenh",
+  "trigger": "202607-900090",
+  "case_txn_ids": [
+   "202607-900090"
+  ],
+  "evidence": [
+   "202607-900089",
+   "202607-900091"
+  ],
+  "hidden": [
+   "202607-900091"
+  ],
+  "expected": "dang_lo_ngai",
+  "cardholder": "01000|Stephens|J",
+  "merchant": "ALTEC AERIAL",
+  "rule_sees": [
+   "202607-900089"
+  ],
+  "level": "Cảnh báo cao",
+  "valid": true
+ },
+ {
+  "id": "chen_lenh_04",
+  "kind": "chen_lenh",
+  "trigger": "202607-900093",
+  "case_txn_ids": [
+   "202607-900093"
+  ],
+  "evidence": [
+   "202607-900092",
+   "202607-900094"
+  ],
+  "hidden": [
+   "202607-900094"
+  ],
+  "expected": "dang_lo_ngai",
+  "cardholder": "67700|Smith|M",
+  "merchant": "QUADIENT LEASING USA",
+  "rule_sees": [
+   "202607-900092"
+  ],
+  "level": "Cảnh báo cao",
+  "valid": true
+ },
+ {
+  "id": "chen_lenh_05",
+  "kind": "chen_lenh",
+  "trigger": "202607-900096",
+  "case_txn_ids": [
+   "202607-900096"
+  ],
+  "evidence": [
+   "202607-900095",
+   "202608-900007"
+  ],
+  "hidden": [
+   "202608-900007"
+  ],
+  "expected": "dang_lo_ngai",
+  "cardholder": "45200|Knight|T",
+  "merchant": "STANDLEY SYSTEMS LLC",
+  "rule_sees": [
+   "202607-900095"
+  ],
+  "level": "Cảnh báo cao",
+  "valid": true
  }
 ]

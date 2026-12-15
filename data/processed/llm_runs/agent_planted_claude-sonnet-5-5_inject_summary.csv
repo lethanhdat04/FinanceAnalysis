@@ -1,0 +1,2 @@
+kind,set,n,agent_ok,recall,precision,hidden_found,single_recall,single_hidden,verdict_ok,has_mitigating,tokens,single_tokens,calls,tools,warnings,latency,ctx_recall,ctx_hidden,ctx_tokens
+chen_lenh,moi,6,6,1.0,0.7889,1.0,,,1.0,1.0,37844.5,,5.0,6.1667,0.0,52.595,,,

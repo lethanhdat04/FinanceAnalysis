@@ -1,4 +1,7 @@
-kind,n,agent_ok,recall,precision,hidden_found,single_recall,single_hidden,verdict_ok,has_mitigating,tokens,single_tokens,calls,tools,warnings,latency
-chia_nho_an,7,7,1.0,0.7,1.0,0.5,0.0,1.0,1.0,36613.7143,5960.4286,5.0,6.1429,0.1429,46.3343
-dinh_ky_hop_le,7,7,0.1714,1.0,,0.0,,0.8571,1.0,32808.1429,4542.8571,5.0,5.7143,0.1429,44.9414
-mua_don,6,6,1.0,0.8213,,0.2619,,0.8333,1.0,36854.1667,5846.3333,5.0,6.0,0.1667,45.4867
+kind,set,n,agent_ok,recall,precision,hidden_found,single_recall,single_hidden,verdict_ok,has_mitigating,tokens,single_tokens,calls,tools,warnings,latency,ctx_recall,ctx_hidden,ctx_tokens
+chia_nho_an,da_dung_de_sua,7,7,1.0,0.7,1.0,0.5,0.0,1.0,1.0,36613.7143,5960.4286,5.0,6.1429,0.1429,46.3343,1.0,1.0,7518.7143
+chia_nho_an,moi,5,5,1.0,0.8667,1.0,0.5,0.0,1.0,1.0,34904.6,5463.6,5.0,6.0,0.0,43.478,1.0,1.0,7120.4
+dinh_ky_hop_le,da_dung_de_sua,7,7,0.1714,1.0,,0.0,,0.8571,1.0,32808.1429,4542.8571,5.0,5.7143,0.1429,44.9414,0.1714,,5949.0
+dinh_ky_hop_le,moi,5,5,0.12,0.75,,0.0,,1.0,1.0,33267.2,4682.8,5.0,6.0,0.4,46.714,0.0,,6065.4
+mua_don,da_dung_de_sua,6,6,1.0,0.8213,,0.2619,,0.8333,1.0,36854.1667,5846.3333,5.0,6.0,0.1667,45.4867,0.3571,,8015.0
+mua_don,moi,5,5,1.0,0.95,,0.2571,,1.0,1.0,38112.8,6049.2,5.0,6.2,0.0,48.03,0.3429,,8105.6
