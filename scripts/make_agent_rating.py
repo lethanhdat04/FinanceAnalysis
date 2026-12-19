@@ -4,7 +4,10 @@ Chọn 20 hồ sơ thật theo 7 loại cảnh báo, chạy cả hai cách trên
 Claude Sonnet 5.5), rồi xáo thứ tự A/B cho từng hồ sơ. Khóa giải mã lưu riêng ở agent_rating_key.csv; người chấm chỉ
 nhận file xlsx. Kết quả giải thích và điều tra được lưu trên máy chủ nên xem lại được trong ứng dụng.
 
-Chạy:  THESIS_URL=https://... THESIS_AUTH=user:pass python scripts/make_agent_rating.py [--n-per 1]
+Hai phương án được trình bày cùng một khuôn (tóm tắt, các ý, việc cần kiểm tra); mã giao dịch làm bằng chứng của agent
+không được in riêng, để người chấm không nhận ra phương án nào là agent.
+
+Chạy:  THESIS_URL=https://... THESIS_AUTH=user:pass python scripts/make_agent_rating.py [--force]
 """
 import argparse
 import os
@@ -49,7 +52,12 @@ def pick(c: httpx.Client, rng) -> list[tuple[str, str]]:
     chosen, seen = [], set()
     for label, flt, n, fixed in STRATA:
         got = [cid for cid in fixed][:n]
-        items = c.get('/api/cases', params={**flt, 'size': 200}).json()['items']
+        # lấy ngẫu nhiên vài trang trên TOÀN BỘ danh sách (danh sách sắp theo ngày mới nhất, trang đầu toàn tháng gần nhất)
+        total = c.get('/api/cases', params={**flt, 'size': 1}).json()['total']
+        pages = max(1, -(-total // 200))
+        items = []
+        for page in sorted({int(x) for x in rng.integers(1, pages + 1, size=min(4, pages))}):
+            items += c.get('/api/cases', params={**flt, 'size': 200, 'page': page}).json()['items']
         if label == 'Bất thường theo mô hình':
             items = [x for x in items if x['has_anomaly'] and not x['rules']]
         elif label != 'Mua dồn trong ngày':
@@ -101,7 +109,7 @@ def case_text(d: dict) -> str:
         lines.append('- Mô hình bất thường: ' + '; '.join(reasons))
     burst = an.get('burst_day')
     if burst:
-        lines.append('- Mua dồn trong ngày: ' + (burst.get('text') or str(burst) if isinstance(burst, dict) else str(burst)))
+        lines.append('- Mua dồn trong ngày: ' + (burst.get('description', '') if isinstance(burst, dict) else str(burst)))
     return '\n'.join(lines)
 
 
@@ -114,7 +122,7 @@ def single_text(e: dict) -> str:
 def agent_text(e: dict) -> str:
     rep = e['report']
     return (rep['summary'] + '\n'
-            + '\n'.join(f"- {f['text']} (bằng chứng: {', '.join(f['evidence'])})" for f in rep['findings'])
+            + '\n'.join(f"- {f['text']}" for f in rep['findings'])
             + '\nCần kiểm tra:\n' + '\n'.join('- ' + i for i in rep['items_to_verify']))
 
 

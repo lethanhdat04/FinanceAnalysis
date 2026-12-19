@@ -1,5 +1,6 @@
 """API của ứng dụng hỗ trợ kiểm tra giao dịch. Chạy: .venv/Scripts/python -m uvicorn app.main:app --reload"""
 from contextlib import asynccontextmanager
+import re
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Query
@@ -230,7 +231,7 @@ def upload_receipt(case_id: str, body: ReceiptIn, s: Session = Depends(get_sessi
     except Exception:                                   # không phải ảnh, ảnh hỏng, ảnh quá nhiều điểm ảnh
         raise HTTPException(422, 'Không đọc được tệp ảnh. Hãy chọn ảnh JPG, PNG hoặc WEBP khác.')
     txn = s.get(Transaction, body.txn_id)
-    folder = RECEIPT_DIR / case.id.replace('|', '_')
+    folder = RECEIPT_DIR / re.sub(r'[^A-Za-z0-9_-]', '_', case.id)    # mã hồ sơ có '|', '*', '/'...
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / f'{uuid.uuid4().hex[:12]}.{RECEIPT_TYPES[body.media_type]}'
     path.write_bytes(data)

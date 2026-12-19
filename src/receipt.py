@@ -322,7 +322,7 @@ def assess(fields: dict, txn: dict | None = None) -> dict:
     status = {c['ma']: c['trang_thai'] for c in checks}
     if fields.get('doc_duoc') == 'khong':
         verdict = 'thieu_thong_tin'
-    elif 'khong_dat' in status.values():
+    elif 'khong_dat' in status.values() or fields.get('dau_hieu_chinh_sua'):   # dấu hiệu sửa nhìn thấy trên ảnh
         verdict = 'can_xem'
     elif status.get('mo_ta') == 'dat' and (txn is None or status.get('so_tien') == 'dat'):
         verdict = 'khop'

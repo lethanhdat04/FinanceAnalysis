@@ -78,7 +78,23 @@ def _groq_chat(client, max_wait_s: float | None = None, retries: int = 8, **kw):
     raise RuntimeError(f'Groq không trả lời sau {retries} lần thử')     # không trả None cho nơi gọi
 
 
+_CLIENTS: dict = {}
+
+
 def get_client(provider: str | None = None):
+    """Client dùng chung theo cấu hình: giữ trạng thái tạm ngừng Claude (sau lỗi hết hạn mức, hết credit) giữa các
+    request, thay vì lần nào cũng thử lại Claude trước khi chuyển sang Groq."""
+    from dotenv import load_dotenv
+    load_dotenv(ROOT / '.env')
+    provider = provider or os.getenv('LLM_PROVIDER', 'auto')
+    key = (provider, bool(os.getenv('ANTHROPIC_API_KEY') or os.getenv('ANTHROPIC_AUTH_TOKEN') or os.getenv('ANTHROPIC_PROFILE')),
+           bool(os.getenv('GROQ_API_KEY')))
+    if key not in _CLIENTS:
+        _CLIENTS[key] = _make_client(provider)
+    return _CLIENTS[key]
+
+
+def _make_client(provider: str | None = None):
     """provider: 'auto' (mặc định, LLM_PROVIDER trong .env): Claude trước, Groq khi Claude không dùng được;
     'claude': chỉ Claude; 'groq': chỉ Groq (dùng khi chạy lại thí nghiệm đã làm với Groq, để không lẫn model)."""
     from dotenv import load_dotenv
@@ -94,14 +110,15 @@ def get_client(provider: str | None = None):
     groq = claude = None
     if provider in ('auto', 'groq') and has_groq:
         from groq import Groq
-        groq = Groq(timeout=150)
+        groq = Groq(timeout=120, max_retries=1)
     if provider == 'groq':
         if groq is None:
             raise RuntimeError('Chưa có GROQ_API_KEY. Thêm vào file .env ở thư mục gốc: GROQ_API_KEY=gsk_...')
         return groq
     if has_claude:
         import anthropic
-        claude = anthropic.Anthropic(max_retries=2, timeout=150)       # dưới read_timeout của proxy (deploy/Caddyfile)
+        # mỗi lần gọi tối đa 150 giây x 2 lần thử; cả chuỗi Claude rồi Groq vẫn dưới read_timeout 600 giây của proxy
+        claude = anthropic.Anthropic(max_retries=1, timeout=150)
     if claude is None and groq is None:
         raise RuntimeError('Chưa có khóa API LLM. Thêm vào file .env ở thư mục gốc: ANTHROPIC_API_KEY=sk-ant-... '
                            '(và GROQ_API_KEY=gsk_... để dự phòng khi Claude hết credit)')
@@ -227,8 +244,10 @@ PCT = re.compile(r'(\d{1,4}(?:[.,]\d+)?)\s?%')
 
 
 def _money(us: str | None, other: str | None) -> float:
-    """'$18,220.59' (kiểu Mỹ) hoặc '18.220,59 USD' / '5.000 USD' (kiểu Việt) -> số."""
+    """'$18,220.59' (kiểu Mỹ) hoặc '18.220,59 USD' / '5.000 USD' / '$3.000' (kiểu Việt) -> số."""
     if us:
+        if re.fullmatch(r'\d{1,3}(\.\d{3})+', us):          # '$3.000': dấu chấm phân cách hàng nghìn kiểu Việt
+            return round(float(us.replace('.', '')), 2)
         return round(float(us.replace(',', '')), 2)
     t = other
     if ',' in t and '.' in t:
@@ -248,17 +267,40 @@ def pcts_in(text: str) -> set[float]:
     return {float(p.replace(',', '.')) for p in PCT.findall(text or '')}
 
 
-def _all_strings_and_numbers(x, strs: list, nums: set):
+# Chỉ số nằm ở trường tiền mới được coi là "số tiền có trong hồ sơ"; chỉ số ở trường tỷ lệ mới là "tỷ lệ có trong hồ sơ".
+# Số đếm, điểm bất thường, mã... không được dùng để hợp thức hóa một số tiền hay tỷ lệ LLM viết ra.
+MONEY_KEY = re.compile(r'amount|so_tien|tong_tien|spent|budget|remaining|total|median|muc_chi|don_gia|ngan_sach|threshold|limit|han_muc',
+                       re.I)
+RATIO_KEY = re.compile(r'ratio|ty_le|share|pct|percent|confidence|rate', re.I)
+JSON_NUM = re.compile(r'"(\w+)"\s*:\s*(-?\d+(?:\.\d+)?)')
+
+
+def _all_strings_and_numbers(x, strs: list, nums: set, ratios: set | None = None, key: str = ''):
+    """Gom chuỗi, số tiền (nums) và tỷ lệ (ratios) theo TÊN trường chứa chúng."""
     if isinstance(x, dict):
-        for v in x.values():
-            _all_strings_and_numbers(v, strs, nums)
+        for k, v in x.items():
+            _all_strings_and_numbers(v, strs, nums, ratios, str(k))
     elif isinstance(x, (list, tuple)):
         for v in x:
-            _all_strings_and_numbers(v, strs, nums)
+            _all_strings_and_numbers(v, strs, nums, ratios, key)
     elif isinstance(x, str):
         strs.append(x)
     elif isinstance(x, (int, float)) and not isinstance(x, bool):
-        nums.add(round(float(x), 2))
+        if MONEY_KEY.search(key):
+            nums.add(round(float(x), 2))
+        elif ratios is not None and RATIO_KEY.search(key):
+            ratios.add(round(float(x), 4))
+
+
+def json_numbers_in(text: str) -> tuple[set[float], set[float]]:
+    """Số tiền và tỷ lệ trong kết quả công cụ dạng JSON ('"tong_tien": 8352.03'), theo tên trường."""
+    money, ratios = set(), set()
+    for k, v in JSON_NUM.findall(text or ''):
+        if MONEY_KEY.search(k):
+            money.add(round(float(v), 2))
+        elif RATIO_KEY.search(k):
+            ratios.add(round(float(v), 4))
+    return money, ratios
 
 
 def check_rule_mentions(texts: list[str], valid_rules: set) -> list[str]:
@@ -270,12 +312,17 @@ def check_numbers(texts: list[str], case: dict, policy_texts=(), extra_texts=())
     """Mọi số tiền và tỷ lệ % trong văn bản LLM viết phải có trong hồ sơ (kể cả số trong dữ liệu JSON), quy chế, hoặc
     kết quả tra cứu (extra_texts, cho agent); so theo GIÁ TRỊ, không so chuỗi con ("$8,220.59" không khớp "$18,220.59").
     Số tiền làm tròn tới đô la được chấp nhận. Kèm kiểm tra ghép cặp số tiền – tỷ lệ (check_number_pairs)."""
-    strs, nums = [], set()
-    _all_strings_and_numbers(llm_view(case), strs, nums)
-    _all_strings_and_numbers(case, strs, nums)
+    strs, nums, ratios = [], set(), set()
+    _all_strings_and_numbers(llm_view(case), strs, nums, ratios)
+    _all_strings_and_numbers(case, strs, nums, ratios)
     strs += list(policy_texts) + list(extra_texts)
+    for s in extra_texts:
+        m, r = json_numbers_in(s)
+        nums |= m
+        ratios |= r
     known_amounts = nums | {a for s in strs for a in amounts_in(s)}
-    known_pcts = {p for s in strs for p in pcts_in(s)} | {round(n * 100, 2) for n in nums if 0 < n < 100}
+    # tỷ lệ lưu dạng 1.38 hay 138 đều chấp nhận được viết là 138%
+    known_pcts = {p for s in strs for p in pcts_in(s)} | {round(r * 100, 2) for r in ratios} | {round(r, 2) for r in ratios}
     rounded = {round(a) for a in known_amounts}
     out = []
     for t in texts:

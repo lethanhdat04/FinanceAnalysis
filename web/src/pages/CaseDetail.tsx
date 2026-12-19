@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { api, fmtDate, money, type CaseDetail as Detail, type Explanation, type Meta, type ReceiptResult, type RuleHit } from '../api'
 import { ErrorNote, LevelTag, PolicyNotes, RuleCodes, Section, Skeleton, StatusText } from '../components'
 import { useUser } from '../user'
@@ -14,7 +14,9 @@ export default function CaseDetail() {
   const { user } = useUser()
   const meta = useQuery({ queryKey: ['meta'], queryFn: api.meta })
   const detail = useQuery({ queryKey: ['case', id, user.role], queryFn: () => api.caseDetail(id, user.role) })
-  const [tab, setTab] = useState<TabId>('ai')
+  const [params] = useSearchParams()
+  // ?tab=agent | receipt | txn mở thẳng một thẻ (dùng cho liên kết gửi người khác)
+  const [tab, setTab] = useState<TabId>(TABS.some((t) => t.id === params.get('tab')) ? (params.get('tab') as TabId) : 'ai')
 
   if (detail.error) return <ErrorNote error={detail.error} />
   if (!detail.data || !meta.data) return <Skeleton lines={10} label="Đang tải hồ sơ" />
@@ -64,21 +66,21 @@ export default function CaseDetail() {
           <Findings d={d} meta={meta.data} />
           <Tabs tab={tab} setTab={setTab} d={d} />
           {/* giữ các tab đã mở trong DOM (ẩn bằng hidden) để job agent đang chạy không bị ngắt khi chuyển tab */}
-          <div role="tabpanel" id="panel-ai" aria-labelledby="tab-ai" hidden={tab !== 'ai'}>
+          <div role="tabpanel" tabIndex={0} id="panel-ai" aria-labelledby="tab-ai" hidden={tab !== 'ai'}>
             <AiMemo d={d} />
           </div>
-          <div role="tabpanel" id="panel-agent" aria-labelledby="tab-agent" hidden={tab !== 'agent'}>
+          <div role="tabpanel" tabIndex={0} id="panel-agent" aria-labelledby="tab-agent" hidden={tab !== 'agent'}>
             <AgentPanel key={c.id} d={d} meta={meta.data} />
           </div>
-          <div role="tabpanel" id="panel-receipt" aria-labelledby="tab-receipt" hidden={tab !== 'receipt'}>
+          <div role="tabpanel" tabIndex={0} id="panel-receipt" aria-labelledby="tab-receipt" hidden={tab !== 'receipt'}>
             <Receipts key={`r${c.id}`} d={d} />
           </div>
-          <div role="tabpanel" id="panel-txn" aria-labelledby="tab-txn" hidden={tab !== 'txn'}>
+          <div role="tabpanel" tabIndex={0} id="panel-txn" aria-labelledby="tab-txn" hidden={tab !== 'txn'}>
             <Transactions d={d} meta={meta.data} />
           </div>
         </div>
         <aside className="case-side">
-          <ActionPanel key={`${c.id}|${user.role}`} d={d} meta={meta.data} />
+          <ActionPanel key={`${c.id}|${user.id}`} d={d} meta={meta.data} />
           <History d={d} meta={meta.data} />
         </aside>
       </div>
@@ -115,6 +117,12 @@ function Tabs({ tab, setTab, d }: { tab: TabId; setTab: (t: TabId) => void; d: D
       onKeyDown={(e) => {
         if (e.key === 'ArrowRight') move(1)
         if (e.key === 'ArrowLeft') move(-1)
+        if (e.key === 'Home' || e.key === 'End') {
+          e.preventDefault()
+          const t = TABS[e.key === 'Home' ? 0 : TABS.length - 1].id
+          setTab(t)
+          document.getElementById(`tab-${t}`)?.focus()
+        }
       }}
     >
       {TABS.map((t) => (
@@ -583,7 +591,10 @@ function Receipts({ d }: { d: Detail }) {
             {r.kiem_tra.map((c) => (
               <li key={c.ma} className={c.trang_thai}>
                 <span className="mark">{CHECK_MARK[c.trang_thai]}</span>
-                <strong>{c.ten}</strong> <span className="muted">{c.chi_tiet}</span>
+                <div>
+                  <strong>{c.ten}</strong>
+                  <span className="sub">{c.chi_tiet}</span>
+                </div>
               </li>
             ))}
           </ul>

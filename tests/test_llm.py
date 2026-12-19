@@ -152,6 +152,18 @@ def test_numbers_are_checked_by_value_in_every_field():
     assert check_numbers(['vượt 2%'], case)
 
 
+def test_counts_and_scores_do_not_vouch_for_amounts_or_percentages():
+    from src.llm import check_numbers
+    case = {'txn_id': 't1', 'n_txn': 3, 'transaction': {'amount': 2450.0}, 'anomaly': {'score': 0.48, 'reasons': [],
+            'burst_day': None}, 'rule_hits': [], 'budget': {'spent': 900.0, 'budget': 1000.0, 'ratio': 0.9, 'remaining': 100.0,
+                                                            'month': '2026-08', 'group_name': 'Văn phòng phẩm'}}
+    assert check_numbers(['Giao dịch $3.000 vượt hạn mức'], case)    # số đếm n_txn = 3 không hợp thức hóa $3.000
+    assert check_numbers(['Tỷ lệ 300%'], case)                       # cũng không thành 300%
+    assert check_numbers(['Điểm bất thường 48%'], case)              # điểm mô hình không phải tỷ lệ của hồ sơ
+    assert check_numbers(['Khoản chi $2,450.00.', 'Nhóm chi phí đã dùng 90% ngân sách tháng.'], case) == []
+    assert check_numbers(['Tổng $8,352.03'], case, extra_texts=['{"tong_tien": 8352.03, "so_giao_dich": 4}']) == []
+
+
 def test_quote_must_start_at_a_clause_boundary_and_not_be_too_short():
     from src.llm import quote_ok
     d06 = next(c for c in CHUNKS if c.id == 'D06').text

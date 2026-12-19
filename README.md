@@ -43,7 +43,7 @@ All numbers come from the notebooks in `notebooks/` and can be reproduced.
 |---|---|---|
 | Expense classification (16 groups) | TF-IDF on description + merchant, plus agency and amount | **95.0% accuracy, 94.1% macro-F1** (merchant-lookup baseline: 88.9% / 91.0%); unseen merchants **72.8%** vs 11.5% |
 | Rule engine (9 business rules) | pandas, thresholds in `config/rules.toml` | All 485,616 transactions in ~8 s; 3.4% end up as high alert |
-| Anomaly detection | Isolation Forest, 8 behavioural features, SHAP explanations | ROC-AUC **0.870**, PR-AUC 0.187 on 1,596 injected anomalies; catches 44% in the top 3% (z-score baseline: 13%) |
+| Anomaly detection | Isolation Forest, 8 behavioural features, SHAP explanations | ROC-AUC **0.874**, PR-AUC 0.192 on 1,596 injected anomalies; catches 45% in the top 3% (z-score baseline: 13%) |
 | Policy retrieval (26-article policy, 50 questions) | BM25 (syllable bigrams) + MiniLM embeddings, reciprocal rank fusion | Recall@3 **0.91**, Recall@5 **0.97**, MRR 0.844 |
 | LLM explanations (16 cases, gpt-oss-120b on Groq) | Strict JSON schema, citations restricted to retrieved articles | 16/16 valid JSON, **97% of citations verified verbatim**, 100% of rule violations covered |
 | LLM vs code for rule checking (44 transactions) | Same rule spec given to the LLM | LLM 89%, code 100% — and the disagreement exposed a real bug in the code (below) |
@@ -78,7 +78,8 @@ All numbers come from the notebooks in `notebooks/` and can be reproduced.
   matches the transaction (*matches / needs review / not enough information*).
 - **Tool-calling assistant** (5 tools). It can *propose* a review request, but nothing is saved until a human confirms.
 - **Investigation agent** running as a background job with step-by-step progress; evidence and recommended actions are
-  constrained by enums to transactions it actually read and actions that are valid in the current state.
+  constrained by enums to transactions it actually read and to the conclusions an accountant may reach when reviewing
+  (a high-alert case never gets "accept", per article 6).
 - **Learning from accountant feedback:** per-signal "correct / false alert" ratings feed a Beta posterior per context.
   The system *suggests* downgrading a signal only when P(precision < τ) ≥ 95%, accounts for reviewer error, never touches
   hard-policy rules, and requires manager approval.
@@ -86,7 +87,7 @@ All numbers come from the notebooks in `notebooks/` and can be reproduced.
 ## Tech stack
 
 Python 3.13 · pandas · scikit-learn · SHAP · fastembed (ONNX) · rank-bm25 · Claude Sonnet 5.5 (Groq gpt-oss as fallback) ·
-FastAPI · SQLAlchemy 2 · PostgreSQL 17 · React + Vite + TypeScript · pytest (130 tests) · Docker Compose + Caddy for deployment
+FastAPI · SQLAlchemy 2 · PostgreSQL 17 · React + Vite + TypeScript · pytest (132 tests) · Docker Compose + Caddy for deployment
 
 ## Run it
 
@@ -124,7 +125,7 @@ web/        React review UI
 notebooks/  01 EDA → 08 feedback: every reported number comes from here
 config/     rule thresholds and feedback parameters
 data/       raw public data, spending policy, evaluation sets, recorded LLM runs
-tests/      130 tests (rules, anomaly, LLM verification, agent, receipts, API, feedback)
+tests/      132 tests (rules, anomaly, LLM verification, agent, receipts, API, feedback)
 deploy/     Caddyfile and web image for the production compose file
 ```
 

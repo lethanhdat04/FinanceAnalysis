@@ -23,7 +23,7 @@ from make_amazon_eval_set import CANNOT_TELL, EXAMPLES  # noqa: E402
 from src.labels import GROUPS  # noqa: E402
 
 PATH = ROOT / 'data' / 'labeling' / 'amazon_eval_set.xlsx'
-COLS = ['Gợi ý AI', 'Độ chắc AI', 'Lý do AI']
+COLS = ['Gợi ý AI', 'Độ chắc AI', 'Lý do AI', 'Đã duyệt (x)']     # người duyệt đánh x; chỉ dòng có x được dùng để đánh giá
 CONF = {'cao': 'cao', 'trung_binh': 'trung bình', 'thap': 'thấp'}
 FILL = {'trung_binh': PatternFill('solid', fgColor='FCE9C8'), 'thap': PatternFill('solid', fgColor='F6D3D3')}
 
@@ -107,7 +107,7 @@ def main():
                         ws.cell(r, c).fill = FILL[x['do_chac']]
         wb.save(PATH)
         print(f'  {min(i + a.batch, len(rows))}/{len(rows)}', flush=True)
-    for name, w in zip(COLS, (34, 11, 40)):
+    for name, w in zip(COLS, (34, 11, 40, 12)):
         ws.column_dimensions[ws.cell(1, col[name]).column_letter].width = w
     wb.save(PATH)
     print(f'token vào {usage[0]:,}, ra {usage[1]:,}; khoảng {usage[0] * 3e-6 + usage[1] * 15e-6:.2f} USD')

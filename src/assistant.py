@@ -1,4 +1,4 @@
-"""Trợ lý tra cứu cho kế toán: LLM (Groq) gọi tool để lấy số liệu từ hệ thống.
+"""Trợ lý tra cứu cho kế toán: LLM (Claude, Groq dự phòng) gọi tool để lấy số liệu từ hệ thống.
 
 - Mọi số liệu đến từ tool (code), LLM không tự đưa ra số liệu.
 - Tạo yêu cầu review gồm 2 bước: LLM chỉ ĐỀ XUẤT (propose_review_request); yêu cầu chỉ được lưu khi

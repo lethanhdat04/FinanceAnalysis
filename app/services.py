@@ -107,7 +107,8 @@ class InvestigationJobs:
         self._lock = threading.Lock()
 
     def running(self, case_id: str) -> str | None:
-        return next((j['id'] for j in self.jobs.values() if j['case_id'] == case_id and j['status'] == 'dang_chay'), None)
+        jobs = list(self.jobs.values())                  # chụp danh sách: start() có thể xóa job cũ cùng lúc
+        return next((j['id'] for j in jobs if j['case_id'] == case_id and j['status'] == 'dang_chay'), None)
 
     def start(self, services_, case_id: str, txn_ids: list[str], allowed: list[str], labels: dict, user: str,
               level: str | None = None, calibrations: list[str] = ()) -> tuple[str, bool]:

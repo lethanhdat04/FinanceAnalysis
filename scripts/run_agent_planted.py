@@ -92,6 +92,8 @@ class Planter:
         return h
 
     def _free_day(self, holder: str, offsets=(0,)) -> pd.Timestamp:
+        """Ngày d là ngày làm việc (self.days) mà người chi chưa có giao dịch ở d + offsets; d + offsets có thể rơi vào
+        cuối tuần (R09 khi đó cũng cảnh báo, không ảnh hưởng đáp án của tình huống)."""
         busy = set(self.pos.loc[self.pos.cardholder_id == holder, 'tx_date'])
         for _ in range(200):
             d = self.days[int(self.rng.integers(len(self.days) - 8))]
@@ -225,7 +227,8 @@ def run(n: int, model: str, tag: str = '', kinds=None, per_kind=None, heldout=Fa
     path = OUT / f'agent_planted_{model}{tag}.jsonl'
     done = set()
     if path.exists():
-        done = {json.loads(l)['scenario']['id'] for l in path.read_text(encoding='utf-8').splitlines() if l.strip()}
+        done = {r['scenario']['id'] for r in map(json.loads, filter(str.strip, path.read_text(encoding='utf-8').splitlines()))
+                if not (r.get('agent_error') or r.get('single_ctx_error'))}     # lượt lỗi lần trước được chạy lại
     client = get_client('claude' if model.startswith('claude') else 'groq')
     labels = {k: a.label for k, a in ACTIONS.items()}
     for s in valid:
@@ -284,7 +287,8 @@ def baseline(n: int, model: str):
     path = OUT / f'agent_planted_{model}_ctx.jsonl'
     done = set()
     if path.exists():
-        done = {json.loads(l)['scenario']['id'] for l in path.read_text(encoding='utf-8').splitlines() if l.strip()}
+        done = {r['scenario']['id'] for r in map(json.loads, filter(str.strip, path.read_text(encoding='utf-8').splitlines()))
+                if not (r.get('agent_error') or r.get('single_ctx_error'))}     # lượt lỗi lần trước được chạy lại
     client = get_client('claude' if model.startswith('claude') else 'groq')
     print(f'đối chứng có ngữ cảnh: {len(valid)} tình huống, còn {len([s for s in valid if s["id"] not in done])}')
     for s in valid:

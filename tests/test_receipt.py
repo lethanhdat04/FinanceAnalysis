@@ -133,6 +133,11 @@ def test_images_are_normalised_before_sending():
     assert len(fit_image(noisy.getvalue(), 'image/png')[0]) <= 3_700_000           # dưới giới hạn ảnh của API
 
 
+def test_visible_tampering_needs_review_even_when_numbers_match():
+    out = assess(receipt(dau_hieu_chinh_sua=['ô tổng tiền khác phông chữ']), TXN)
+    assert out['ket_luan'] == 'can_xem'
+
+
 def test_extract_sends_the_image_and_parses_json():
     sent = []
 
