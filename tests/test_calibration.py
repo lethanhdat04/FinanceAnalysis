@@ -83,12 +83,12 @@ def test_real_feedback_wins_over_simulated_for_the_same_case(env):
 def test_only_manager_can_apply(env):
     svc, s = env
     with pytest.raises(CalibrationError):
-        svc.decide(s, KEY, 'ap_dung', 'kt', 'ke_toan')
+        svc.decide(s, KEY, 'ap_dung', 'kt', 'ke_toan', version=current_version(svc, s))
 
 
 def test_apply_lowers_only_open_cases_and_lift_restores_them(env):
     svc, s = env
-    out = svc.decide(s, KEY, 'ap_dung', 'ql', 'quan_ly', 'thử')
+    out = svc.decide(s, KEY, 'ap_dung', 'ql', 'quan_ly', 'thử', version=current_version(svc, s))
     assert out == {'key': KEY, 'status': 'dang_ap_dung', 'cases_changed': N + EXTRA}
     assert level(s, 'T|t0') == 'Bình thường'
     assert level(s, 'T|busy') == 'Cần review'                         # đang xử lý: không hạ giữa chừng
@@ -97,7 +97,7 @@ def test_apply_lowers_only_open_cases_and_lift_restores_them(env):
     assert [a['key'] for a in svc.state(s)['active']] == [KEY]
     assert KEY not in {p['key'] for p in svc.state(s)['proposals']}
 
-    out = svc.decide(s, KEY, 'go_bo', 'ql', 'quan_ly')
+    out = svc.decide(s, KEY, 'go_bo', 'ql', 'quan_ly', version=current_version(svc, s))
     assert out['cases_changed'] == N + EXTRA
     assert {level(s, c) for c in ['T|t0', 'T|busy', 'T|other']} == {'Cần review'}
     logs = [a.action for a in s.execute(select(AuditLog)).scalars()]
@@ -107,23 +107,69 @@ def test_apply_lowers_only_open_cases_and_lift_restores_them(env):
 def test_lifting_raises_a_lowered_case_that_is_now_in_progress(env):
     # Điều 6: hồ sơ bị hạ mức rồi được nhận xử lý; gỡ hiệu chỉnh phải trả về mức gốc để quy tắc duyệt vẫn áp dụng
     svc, s = env
-    svc.decide(s, KEY, 'ap_dung', 'ql', 'quan_ly')
+    svc.decide(s, KEY, 'ap_dung', 'ql', 'quan_ly', version=current_version(svc, s))
     s.get(Case, 'T|t0').status = 'Đang review'
-    svc.decide(s, KEY, 'go_bo', 'ql', 'quan_ly')
+    svc.decide(s, KEY, 'go_bo', 'ql', 'quan_ly', version=current_version(svc, s))
     assert level(s, 'T|t0') == 'Cần review'
 
 
 def test_rejected_proposal_returns_only_with_more_feedback(env):
     svc, s = env
-    svc.decide(s, KEY, 'tu_choi', 'ql', 'quan_ly', 'Nhà cung cấp này cần theo dõi')
+    svc.decide(s, KEY, 'tu_choi', 'ql', 'quan_ly', 'Nhà cung cấp này cần theo dõi', version=current_version(svc, s))
     st = svc.state(s)
     assert KEY not in {p['key'] for p in st['proposals']} and st['history'][0]['status'] == 'tu_choi'
     assert level(s, 'T|t0') == 'Cần review'
     with pytest.raises(CalibrationError):
-        svc.decide(s, KEY, 'go_bo', 'ql', 'quan_ly')
+        svc.decide(s, KEY, 'go_bo', 'ql', 'quan_ly', version=current_version(svc, s))
 
     for i in range(N, N + EXTRA):
         feedback(s, f'T|t{i}', 'canh_bao_gia')
     p = next(x for x in svc.state(s)['proposals'] if x['key'] == KEY)
     assert p['n'] == N + EXTRA and p['previous']['status'] == 'tu_choi' and p['previous']['n'] == N
-    assert svc.decide(s, KEY, 'ap_dung', 'ql', 'quan_ly')['status'] == 'dang_ap_dung'
+    assert svc.decide(s, KEY, 'ap_dung', 'ql', 'quan_ly', version=current_version(svc, s))['status'] == 'dang_ap_dung'
+
+
+def current_version(svc, s):
+    state = svc.state(s)
+    return next((p['version'] for p in state['proposals'] + state['active'] if p['key'] == KEY), '')
+
+
+def test_stale_decision_is_rejected(env):
+    svc, s = env
+    old = current_version(svc, s)
+    feedback(s, f'T|t{N}', 'canh_bao_gia', simulated=False)
+    s.flush()
+    assert current_version(svc, s) != old
+    with pytest.raises(CalibrationError, match='đã thay đổi'):
+        svc.decide(s, KEY, 'ap_dung', 'ql', 'quan_ly', version=old)
+
+
+def test_reset_preserves_closed_level(env):
+    from scripts.load_db import snapshot, restore
+    svc, s = env
+    case = s.get(Case,'T|t0')
+    case.status, case.level = 'Chấp nhận','Bình thường'
+    s.flush()
+    snap = snapshot(s.connection())
+    case.level = 'Cần review'
+    s.flush()
+    restore(s.connection(), snap, {'T|t0'})
+    s.expire_all()
+    svc.relevel(s, 'system')
+    assert level(s,'T|t0') == 'Bình thường'
+
+
+def test_reload_refuses_changed_transaction_or_membership(env):
+    from scripts.load_db import verify_history, snapshot
+    _, s = env
+    case = s.get(Case,'T|t0')
+    case.status = 'Đang review'
+    s.flush()
+    snap = snapshot(s.connection())
+    df = pd.read_sql(select(Transaction),s.connection())
+    verify_history(s.connection(), snap, df)
+    for field,value in [('amount',601),('case_id','T|t1')]:
+        changed = df.copy()
+        changed.loc[df.txn_id=='t0',field] = value
+        with pytest.raises(ValueError,match='lịch sử'):
+            verify_history(s.connection(), snap, changed)

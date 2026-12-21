@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
-import { agentApi, type AgentJob, type AgentRun, type CaseDetail, type Meta } from '../api'
+import { agentApi, type AgentJob, type AgentStrategy, type AgentRun, type CaseDetail, type Meta } from '../api'
 import { ErrorNote, PolicyNotes, Section } from '../components'
 import { useUser } from '../user'
 
@@ -9,6 +9,15 @@ const ASSESSMENT = {
   co_the_giai_thich: { label: 'Có thể giải thích', cls: 'as-ok' },
   chua_du_thong_tin: { label: 'Chưa đủ thông tin', cls: 'as-unknown' },
 } as const
+
+const STRATEGIES = { agent: 'Agent tự lập kế hoạch', fixed: 'Lấy sẵn ngữ cảnh', hybrid: 'Hybrid v5', evidence: 'Hybrid v6', reconcile: 'Hybrid v7' }
+const HELP = {
+  agent: 'Agent lập kế hoạch và chọn công cụ tra cứu trong từng bước.',
+  fixed: 'Hệ thống lấy sẵn kết quả của sáu truy vấn rồi gửi cho mô hình viết hồ sơ.',
+  reconcile: 'Đối chiếu khoản hoàn khi thiếu mã đơn, kiểm tra dấu hiệu trong lời giải thích và chỉ rõ các khoản cần xác minh.',
+  evidence: 'Python chọn mã chính và các khoản đối chiếu. Mô hình giải thích bằng chứng và đề xuất cách xử lý.',
+  hybrid: 'Hệ thống tra cứu theo cảnh báo. Khi cần, mô hình chọn thêm tối đa hai truy vấn.',
+}
 
 const PHASE = {
   lap_ke_hoach: 'Đang lập kế hoạch điều tra',
@@ -20,11 +29,12 @@ const PHASE = {
 export default function AgentPanel({ d, meta }: { d: CaseDetail; meta: Meta }) {
   const qc = useQueryClient()
   const { user } = useUser()
+  const [strategy, setStrategy] = useState<AgentStrategy>('agent')
   const [jobId, setJobId] = useState<string | null>(null)
   const saved = d.explanations.find((e) => e.kind === 'dieu_tra') as unknown as AgentRun | undefined
 
   const start = useMutation({
-    mutationFn: () => agentApi.start(d.case.id, user.id, user.role),
+    mutationFn: () => agentApi.start(d.case.id, user.id, user.role, strategy),
     onSuccess: (r) => setJobId(r.job_id),
   })
   const job = useQuery({
@@ -53,6 +63,13 @@ export default function AgentPanel({ d, meta }: { d: CaseDetail; meta: Meta }) {
         </button>
       }
     >
+      <label>
+        Cách điều tra{' '}
+        <select value={strategy} disabled={running} onChange={(e) => setStrategy(e.target.value as AgentStrategy)}>
+          {Object.entries(STRATEGIES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select>
+      </label>
+      <p className="hint">{HELP[strategy]} Agent chỉ đề xuất. Bạn quyết định cách xử lý.</p>
       {start.error && <ErrorNote error={start.error} />}
       {job.data?.status === 'loi' && <ErrorNote error={new Error(job.data.error ?? 'Agent gặp lỗi')} />}
       {lost && (
@@ -61,9 +78,7 @@ export default function AgentPanel({ d, meta }: { d: CaseDetail; meta: Meta }) {
       {running && job.data && <Progress job={job.data} />}
       {!running && !saved && (
         <p className="empty">
-          Agent tự lập kế hoạch, tra cứu giao dịch liên quan, lịch sử người chi, nhà cung cấp, ngân sách, quy chế và kết luận trước
-          đây của kế toán, rồi soạn hồ sơ đề xuất. Mỗi lần điều tra mất khoảng 1–3 phút. Agent chỉ đề xuất, không thực hiện thao
-          tác nào.
+          Chọn cách điều tra và bấm “Cho agent điều tra” để tạo hồ sơ đầu tiên.
         </p>
       )}
       {!running && saved && <Report run={saved} d={d} meta={meta} />}
@@ -74,7 +89,7 @@ export default function AgentPanel({ d, meta }: { d: CaseDetail; meta: Meta }) {
 function Progress({ job }: { job: AgentJob }) {
   return (
     <div className="agent-live" aria-live="polite">
-      <p className="phase">{PHASE[job.phase]}</p>
+      <p className="phase">{job.strategy && STRATEGIES[job.strategy] + ' · '}{PHASE[job.phase]}</p>
       {job.plan.length > 0 && (
         <ol className="steps">
           {job.plan.map((p, i) => {
@@ -115,17 +130,50 @@ function Report({ run, d, meta }: { run: AgentRun; d: CaseDetail; meta: Meta }) 
   return (
     <div className="memo">
       <div className="memo-body">
+        {r.final_assessment && ASSESSMENT[r.final_assessment] && (
+          <strong>Kết luận chung · {ASSESSMENT[r.final_assessment].label}</strong>
+        )}
         <p className="memo-summary">{r.summary}</p>
+        {run.strategy && (
+          <p className="hint">
+            {STRATEGIES[run.strategy]}
+            {run.strategy === 'hybrid' && (run.expanded?.length ? ` · Thêm ${run.expanded.length} truy vấn` : ' · Dùng truy vấn ban đầu')}
+            {' · '}{run.usage.llm_calls} lượt gọi mô hình
+            {' · '}{(run.usage.prompt_tokens + run.usage.completion_tokens).toLocaleString('vi-VN')} token
+          </p>
+        )}
+        {run.warnings.length > 0 && <p className="over" role="alert">Cần kiểm tra lại. {run.warnings.join(' · ')}</p>}
         <h3>Phát hiện</h3>
         <ul className="agent-findings">
           {r.findings.map((f, i) => (
             <li key={i}>
-              <span className={`assess ${ASSESSMENT[f.assessment].cls}`}>{ASSESSMENT[f.assessment].label}</span>
+              <span className={`assess ${ASSESSMENT[f.assessment].cls}`}>{f.role === 'credit' ? 'Đối chiếu khoản hoàn' : f.role === 'counter' ? 'Bằng chứng phản biện' : ASSESSMENT[f.assessment].label}</span>
               {f.text}
               <span className="evidence">Bằng chứng: {f.evidence.join(', ')}</span>
             </li>
           ))}
         </ul>
+        {run.comparison && (
+          <p className="hint">
+            {run.comparison.pair_count > 0 && `Có ${run.comparison.pair_count} cặp hoàn có tổng bằng số tiền chính. `}
+            {run.comparison.ambiguous && 'Có nhiều cách ghép. '}
+            {Object.values(run.basis ?? {}).some((x) => x.startsWith('candidate')) && 'Giao dịch ứng viên cần đối chiếu với chứng từ gốc.'}
+            {run.comparison.price_doubled && 'Số tiền ít nhất gấp đôi trung vị các kỳ trước.'}
+          </p>
+        )}
+        {(run.strategy === 'evidence' || run.strategy === 'reconcile') && (
+          <details>
+            <summary>Nguồn bằng chứng do Python chọn</summary>
+            <p>Giao dịch chính · {run.txn_id}</p>
+            {Object.entries(run.evidence_sources ?? {}).map(([id, sources]) => (
+              <p key={id}>{id}{run.basis?.[id]?.startsWith('candidate') ? ' (ứng viên)' : run.basis?.[id] === 'conflicting_reference' ? ' (khác mã đơn)' : ''} · {sources.map((s) => run.plan.find((p) => p.tool === s)?.check ?? 'Cùng hồ sơ').join(', ')}</p>
+            ))}
+            <p className="hint">{run.excluded_ids?.length ?? 0} giao dịch tra cứu thêm đã được loại khỏi bằng chứng.</p>
+          </details>
+        )}
+        {r.context_ids?.length ? (
+          <p className="hint">Giao dịch tham khảo thêm · {r.context_ids.join(', ')}</p>
+        ) : null}
         <h3>Cần kiểm tra</h3>
         <ul>
           {r.items_to_verify.map((x, i) => <li key={i}>{x}</li>)}
@@ -185,7 +233,6 @@ function Report({ run, d, meta }: { run: AgentRun; d: CaseDetail; meta: Meta }) 
             {run.model}, {run.usage.llm_calls} lượt gọi LLM, {(run.usage.prompt_tokens + run.usage.completion_tokens).toLocaleString('vi-VN')}{' '}
             token
           </p>
-          {run.warnings.length > 0 && <p className="over">Cảnh báo kiểm chứng còn lại: {run.warnings.join('; ')}</p>}
         </details>
       </footer>
     </div>

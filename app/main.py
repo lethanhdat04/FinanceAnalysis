@@ -1,5 +1,6 @@
 """API của ứng dụng hỗ trợ kiểm tra giao dịch. Chạy: .venv/Scripts/python -m uvicorn app.main:app --reload"""
 from contextlib import asynccontextmanager
+from typing import Literal
 import re
 from pathlib import Path
 
@@ -13,6 +14,7 @@ from sqlalchemy.orm import Session
 from app.db import Base, engine, get_session
 from app.models import AuditLog, Case, Decision, Explanation, ReviewRequest, RuleHit, Transaction
 from app.services import services
+from app.document_checks import checklist, verify_document
 from app.workflow import ACTIONS, CONCLUSIONS, SIGNAL_VERDICTS, STATUSES, WorkflowError, allowed_actions, apply_action
 from src.labels import GROUPS
 from src.rules import RULE_NAMES
@@ -143,6 +145,7 @@ def case_detail(case_id: str, role: str = 'ke_toan', s: Session = Depends(get_se
     return {
         'case': case_row(case),
         'allowed_actions': allowed_actions(case, role),
+        'document_checks': list(checklist(s,case).values()),
         'transactions': [{'txn_id': t.txn_id, 'tx_date': t.tx_date.isoformat(), 'post_date': t.post_date.isoformat(),
                           'merchant': t.merchant, 'item_desc': t.item_desc, 'amount': t.amount, 'mcc_desc': t.mcc_desc,
                           'expense_group': t.expense_group, 'final_level': t.final_level,
@@ -246,7 +249,7 @@ def upload_receipt(case_id: str, body: ReceiptIn, s: Session = Depends(get_sessi
         if isinstance(e, RuntimeError):
             raise HTTPException(503, f'Dịch vụ đọc ảnh tạm thời không dùng được: {e}')
         raise HTTPException(502, 'Không đọc được chứng từ từ ảnh này. Thử ảnh rõ hơn hoặc chụp lại.')
-    result = assess(read['fields'], {'amount': txn.amount, 'tx_date': txn.tx_date, 'merchant': txn.merchant})
+    result = assess(read['fields'], {'currency': 'USD', 'amount': txn.amount, 'tx_date': txn.tx_date, 'merchant': txn.merchant})
     payload = {'txn_id': body.txn_id, 'file': path.relative_to(RECEIPT_DIR).as_posix(), 'filename': body.filename,
                'fields': read['fields'], **result, 'latency_s': read['latency_s'], 'usage': read['usage']}
     s.add(Explanation(case_id=case.id, kind='chung_tu', model=read['model'] or '', payload=payload))
@@ -254,6 +257,31 @@ def upload_receipt(case_id: str, body: ReceiptIn, s: Session = Depends(get_sessi
                    detail={'txn_id': body.txn_id, 'ket_luan': result['ket_luan'], 'file': payload['file']}))
     s.commit()
     return payload
+
+
+class VerificationIn(BaseModel):
+    user: str
+    role: str
+    txn_id: str
+    kind: str
+    reference: str = Field(max_length=180)
+    note: str = Field(max_length=2000)
+    confirmed: bool
+    original_checked: bool = False
+    period: str = ''
+    approver: str = Field(default='',max_length=150)
+    receipt_id: int | None = None
+
+
+@app.post('/api/cases/{case_id:path}/verify-document')
+def confirm_document(case_id: str, body: VerificationIn, s: Session = Depends(get_session)):
+    case = get_case(s,case_id)
+    try:
+        verify_document(s,case,**body.model_dump())
+    except WorkflowError as exc:
+        raise HTTPException(409,str(exc))
+    s.commit()
+    return {'txn_id':body.txn_id}
 
 
 class ActionIn(BaseModel):
@@ -335,6 +363,7 @@ from app.services import jobs  # noqa: E402
 
 
 class InvestigateIn(BaseModel):
+    strategy: Literal['agent', 'fixed', 'hybrid', 'evidence', 'reconcile'] = 'agent'
     user: str
     role: str = 'ke_toan'
 
@@ -351,9 +380,10 @@ def investigate(case_id: str, body: InvestigateIn, s: Session = Depends(get_sess
     allowed = [k for k, a in ACTIONS.items() if a.from_status == 'Đang review' and a.role == 'ke_toan'
                and not (k == 'chap_nhan' and case.level == 'Cảnh báo cao')]
     labels = {k: a.label for k, a in ACTIONS.items()}
-    job_id, new = jobs.start(svc, case_id, ids, allowed, labels, body.user, level=case.level, calibrations=notes)
+    job_id, new = jobs.start(svc, case_id, ids, allowed, labels, body.user, level=case.level,
+                             calibrations=notes, strategy=body.strategy)
     if new:
-        s.add(AuditLog(case_id=case_id, user=body.user, action='bat_dau_dieu_tra', detail={'job_id': job_id}))
+        s.add(AuditLog(case_id=case_id, user=body.user, action='bat_dau_dieu_tra', detail={'job_id': job_id, 'strategy': body.strategy}))
         s.commit()
     return {'job_id': job_id}
 
@@ -400,6 +430,7 @@ def calibration_state(s: Session = Depends(get_session), svc=Depends(need_servic
 
 
 class CalibrationDecisionIn(BaseModel):
+    version: str
     key: str
     decision: str          # ap_dung | tu_choi | go_bo
     user: str
@@ -410,7 +441,7 @@ class CalibrationDecisionIn(BaseModel):
 @app.post('/api/calibration/decide')
 def calibration_decide(body: CalibrationDecisionIn, s: Session = Depends(get_session), svc=Depends(need_services)):
     try:
-        out = svc.calibration.decide(s, body.key, body.decision, body.user, body.role, body.note)
+        out = svc.calibration.decide(s, body.key, body.decision, body.user, body.role, body.note, version=body.version)
     except CalibrationError as e:
         raise HTTPException(409, str(e))
     s.commit()

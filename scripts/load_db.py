@@ -37,6 +37,9 @@ def build_tables(eng: CaseEngine):
     df['anomaly_score'] = eng.score.reindex(df.index)
     df['anomaly_tx_flag'] = eng.tx_flag.reindex(df.index, fill_value=False)
     hits = eng.hits
+    # Article 9 applies to credits as well, including rows missed by the anomaly model.
+    late = (df.post_date - df.tx_date).dt.days > 30
+    df.loc[late & df.final_level.eq('Bình thường'), 'final_level'] = 'Cần review'
     serious = hits[hits.severity != 'Thấp'].groupby('txn_id').rule_id.agg(lambda s: ','.join(sorted(set(s))))
     df['rules'] = df.txn_id.map(serious).fillna('')
 
@@ -91,9 +94,33 @@ def snapshot(conn) -> dict:
     snap = {t.__tablename__: [dict(r._mapping) for r in conn.execute(select(t.__table__).order_by(*t.__table__.primary_key))]
             for t in HISTORY}
     snap['decisions'] = [r for r in snap['decisions'] if r['action'] != SIMULATED_ACTION]
-    snap['case_state'] = {r.id: (r.status, r.assignee) for r in conn.execute(
-        select(Case.id, Case.status, Case.assignee).where((Case.status != 'Chờ review') | Case.assignee.is_not(None)))}
+    snap['case_state'] = {r.id: (r.status, r.assignee, r.level) for r in conn.execute(
+        select(Case.id, Case.status, Case.assignee, Case.level).where((Case.status != 'Chờ review') | Case.assignee.is_not(None)))}
     return snap
+
+
+def verify_history(conn, snap, df):
+    """Refuse a reset if row-based IDs would attach a decision to different facts."""
+    cases = set(snap['case_state'])
+    ids = set()
+    for t in HISTORY:
+        for row in snap[t.__tablename__]:
+            if row.get('case_id'):
+                cases.add(row['case_id'])
+            if row.get('txn_id'):
+                ids.add(row['txn_id'])
+    if not cases and not ids:
+        return
+    cols = ['txn_id', 'case_id', 'tx_date', 'post_date', 'agency_id', 'agency',
+            'cardholder_id', 'merchant', 'item_desc', 'amount', 'mcc_desc']
+
+    def identities(frame):
+        selected = frame[frame.case_id.isin(cases) | frame.txn_id.isin(ids)]
+        return {tuple(row[c] for c in cols) for row in records(selected, cols)}
+
+    old = pd.read_sql(select(*(getattr(Transaction, c) for c in cols)), conn)
+    if identities(old) != identities(df):
+        raise ValueError('Dừng trước khi nạp lại vì giao dịch hoặc nhóm gắn với lịch sử đã thay đổi.')
 
 
 def restore(conn, snap: dict, case_ids: set) -> dict:
@@ -114,8 +141,8 @@ def restore(conn, snap: dict, case_ids: set) -> dict:
             conn.execute(insert(t.__table__), rows)
         kept[t.__tablename__] = (len(rows), len(snap[t.__tablename__]))
     states = [(cid, st) for cid, st in snap['case_state'].items() if cid in case_ids]
-    for cid, (status, assignee) in states:
-        conn.execute(Case.__table__.update().where(Case.id == cid).values(status=status, assignee=assignee))
+    for cid, (status, assignee, level) in states:
+        conn.execute(Case.__table__.update().where(Case.id == cid).values(status=status, assignee=assignee, level=level))
     kept['trạng thái hồ sơ'] = (len(states), len(snap['case_state']))
     return kept
 
@@ -146,6 +173,8 @@ def main():
     # Nên dừng API trước khi --reset (DROP TABLE phải chờ các kết nối đang mở).
     with engine.begin() as conn:
         snap = snapshot(conn) if a.reset and not a.drop_history else None
+        if snap:
+            verify_history(conn, snap, df)
         if a.reset:
             Base.metadata.drop_all(conn)
             Base.metadata.create_all(conn)

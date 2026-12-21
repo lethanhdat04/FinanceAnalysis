@@ -64,6 +64,9 @@ def apply_action(s: Session, case: Case, action: str, user: str, role: str, note
     if action == 'tu_choi' and not note.strip():
         raise WorkflowError('Từ chối cần ghi lý do')
 
+    if action in ('chap_nhan', 'phe_duyet'):
+        from app.document_checks import require_documents
+        require_documents(s, case)
     d = Decision(case_id=case.id, user=user, role=role, action=action, from_status=case.status,
                  to_status=a.to_status, conclusion=conclusion, signal_feedback=feedback, note=note)
     case.status = a.to_status

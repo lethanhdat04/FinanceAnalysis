@@ -279,6 +279,14 @@ def seller_similarity(a: str, b: str) -> float:
 def transaction_checks(f: dict, txn: dict) -> list[dict]:
     """Đối chiếu chứng từ với giao dịch thẻ: txn có 'amount', 'tx_date' (date|str), 'merchant'."""
     out = []
+    currency = str(f.get('don_vi_tien') or '').strip().upper()
+    target = str(txn.get('currency', 'USD') or '').strip().upper()  # PCard
+    currency = {'US$': 'USD', '$US': 'USD'}.get(currency, currency)
+    # Ký hiệu $ đơn lẻ cũng có thể là CAD hoặc AUD.
+    state = ('khong_xac_dinh' if not currency or currency == '$' or not target else
+             'dat' if currency == target else 'khong_dat')
+    out.append(_check('tien_te', 'Đơn vị tiền khớp giao dịch', state,
+                      f"Chứng từ {currency or '?'} và giao dịch {target or '?'}"))
     total = parse_amount(f.get('tong_tien'))
     if total is None:
         out.append(_check('so_tien', 'Tổng tiền khớp giao dịch', 'khong_xac_dinh', 'Không đọc được tổng tiền'))
@@ -314,7 +322,7 @@ def item_check(f: dict) -> dict:
 
 def assess(fields: dict, txn: dict | None = None) -> dict:
     """Kết luận kiểm tra chứng từ (code quyết định). txn = None khi chỉ kiểm tra bản thân chứng từ.
-    'can_xem' khi có kiểm tra không đạt; 'khop' chỉ khi mô tả mặt hàng cụ thể và (nếu có giao dịch) tổng tiền đọc được và
+    'can_xem' khi có kiểm tra không đạt; 'khop' chỉ khi mô tả mặt hàng cụ thể và (nếu có giao dịch) tổng tiền, ngày, người bán và đơn vị tiền đọc được và
     khớp giao dịch; còn lại là 'thieu_thong_tin' (vd không đọc được tổng tiền hoặc dòng hàng)."""
     checks = arithmetic_checks(fields) + [item_check(fields)]
     if txn is not None:
@@ -324,7 +332,8 @@ def assess(fields: dict, txn: dict | None = None) -> dict:
         verdict = 'thieu_thong_tin'
     elif 'khong_dat' in status.values() or fields.get('dau_hieu_chinh_sua'):   # dấu hiệu sửa nhìn thấy trên ảnh
         verdict = 'can_xem'
-    elif status.get('mo_ta') == 'dat' and (txn is None or status.get('so_tien') == 'dat'):
+    elif status.get('mo_ta') == 'dat' and (txn is None or all(
+            status.get(k) == 'dat' for k in ('so_tien', 'ngay', 'nguoi_ban', 'tien_te'))):
         verdict = 'khop'
     else:
         verdict = 'thieu_thong_tin'

@@ -96,3 +96,20 @@ def test_first_purchase_gap_does_not_depend_on_later_data():
     later = pd.concat([df, far.assign(txn_id=[f'z{i}' for i in range(len(far))])], ignore_index=True)
     a, b = build_features(df), build_features(later)                  # trung vị khoảng cách thay đổi khi thêm dữ liệu sau
     assert a.loc[0, 'log_days_since_last'] == b.loc[0, 'log_days_since_last']
+
+
+def test_cutoff_excludes_late_posted_rows_at_both_levels():
+    from src.anomaly import period_features
+    df = make(history(10)+[{'tx_date':'2026-01-01','post_date':'2026-04-01','amount':1e6}])
+    period = pd.Period('2026-01')
+    a = period_features(df, period, period)
+    b = period_features(df.iloc[:-1], period, period)
+    for actual, expected in zip(a,b):
+        pd.testing.assert_frame_equal(actual,expected)
+
+
+def test_day_month_is_not_determined_by_input_order():
+    from src.anomaly import build_day_features
+    df = make([{'post_date':'2026-04-01'},{}])
+    for data in (df,df.iloc[::-1]):
+        assert build_day_features(data).month.iloc[0] == pd.Period('2026-03')

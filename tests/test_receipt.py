@@ -150,3 +150,13 @@ def test_extract_sends_the_image_and_parses_json():
     parts = sent[0]['messages'][1]['content']
     assert parts[1]['image_url']['url'].startswith('data:image/png;base64,')
     assert out['fields']['tong_tien'] == '216.00' and out['model'] == 'claude-test'
+
+
+@pytest.mark.parametrize('field', ['ngay', 'nguoi_ban', 'don_vi_tien'])
+def test_missing_match_field(field):
+    assert assess(receipt(**{field: ''}), TXN)['ket_luan'] == 'thieu_thong_tin'
+
+
+@pytest.mark.parametrize('currency,expected', [('VND','can_xem'),('$','thieu_thong_tin'),('US$','khop')])
+def test_receipt_currency(currency, expected):
+    assert assess(receipt(don_vi_tien=currency), TXN)['ket_luan'] == expected

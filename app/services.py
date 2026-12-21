@@ -111,10 +111,15 @@ class InvestigationJobs:
         return next((j['id'] for j in jobs if j['case_id'] == case_id and j['status'] == 'dang_chay'), None)
 
     def start(self, services_, case_id: str, txn_ids: list[str], allowed: list[str], labels: dict, user: str,
-              level: str | None = None, calibrations: list[str] = ()) -> tuple[str, bool]:
+              level: str | None = None, calibrations: list[str] = (),
+              strategy: str = 'agent') -> tuple[str, bool]:
         """Trả về (job_id, có phải job mới). Mỗi hồ sơ chỉ có một job đang chạy; giữ tối đa MAX_FINISHED job đã xong.
         txn_ids: mọi giao dịch của hồ sơ; level: mức hồ sơ đã tính hiệu chỉnh (xem CaseEngine.case_for)."""
         from src.agent import InvestigationAgent
+        from src.hybrid import HybridAgent
+        from src.evidence_agent import EvidenceAgent
+        from src.reconciliation_agent import ReconciliationAgent
+        from src.heldout import fixed_queries
         with self._lock:
             existing = self.running(case_id)
             if existing:
@@ -123,7 +128,7 @@ class InvestigationJobs:
             for k in done[:max(0, len(done) - self.MAX_FINISHED)]:
                 self.jobs.pop(k)
             job_id = _uuid.uuid4().hex[:10]
-            job = self.jobs[job_id] = {'id': job_id, 'case_id': case_id, 'status': 'dang_chay', 'phase': 'lap_ke_hoach',
+            job = self.jobs[job_id] = {'id': job_id, 'case_id': case_id, 'strategy': strategy, 'status': 'dang_chay', 'phase': 'lap_ke_hoach',
                                    'plan': [], 'trace': [], 'result': None, 'error': None,
                                    'started_at': _dt.now().isoformat(timespec='seconds')}
 
@@ -137,13 +142,18 @@ class InvestigationJobs:
 
         def work():
             try:
-                agent = InvestigationAgent(services_.engine, services_.retriever, decisions_fn=past_decisions)
-                out = agent.run(services_.engine.representative(txn_ids), allowed, labels, on_event=on_event,
-                                case_txn_ids=txn_ids, level=level, calibrations=calibrations)
+                factory = {'hybrid': HybridAgent, 'evidence': EvidenceAgent,
+                           'reconcile': ReconciliationAgent}.get(strategy, InvestigationAgent)
+                agent = factory(services_.engine, services_.retriever, decisions_fn=past_decisions)
+                tid = services_.engine.representative(txn_ids)
+                options = {'fixed_queries': fixed_queries(tid)} if strategy == 'fixed' else {}
+                out = agent.run(tid, allowed, labels, on_event=on_event, case_txn_ids=txn_ids,
+                                level=level, calibrations=calibrations, **options)
+                out['strategy'] = strategy
                 with SessionLocal() as s:
                     s.add(Explanation(case_id=case_id, kind='dieu_tra', model=out['model'], payload=out))
                     s.add(AuditLog(case_id=case_id, user=user, action='agent_dieu_tra',
-                                   detail={'tool_calls': out['n_tool_calls'], 'revisions': out['revisions']}))
+                                   detail={'strategy': strategy, 'tool_calls': out['n_tool_calls'], 'revisions': out['revisions']}))
                     s.commit()
                 job.update(status='xong', phase='xong', result=out)
             except Exception as e:

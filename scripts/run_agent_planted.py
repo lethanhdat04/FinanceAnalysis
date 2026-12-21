@@ -338,6 +338,8 @@ def fmt_ci(k: int, n: int) -> str:
 def agent_metrics(s: dict, a: dict) -> dict:
     ev, hidden = set(s['evidence']) - {s['trigger']}, set(s['hidden'])
     cited = cited_by_agent(a) - {s['trigger']}
+    # Chỉ để đối chiếu log cũ. Dùng run_agent_eval.py để đánh giá ghép cặp.
+    final = a['report'].get('final_assessment')
     assess = [f['assessment'] for f in a['report']['findings']]
     action = a['report']['recommended_action']
     return dict(
@@ -346,7 +348,7 @@ def agent_metrics(s: dict, a: dict) -> dict:
         hidden_found=bool(cited & hidden) if hidden else None,
         has_concern='dang_lo_ngai' in assess, has_mitigating='co_the_giai_thich' in assess, action=action,
         cited=sorted(cited),
-        verdict_ok=(('dang_lo_ngai' in assess and action in ('yeu_cau_bo_sung', 'chuyen_phe_duyet'))
+        verdict_ok=(final == s['expected']) if final is not None else (('dang_lo_ngai' in assess and action in ('yeu_cau_bo_sung', 'chuyen_phe_duyet'))
                     if s['expected'] == 'dang_lo_ngai'
                     else ('co_the_giai_thich' in assess and action != 'chuyen_phe_duyet')),
         tokens=(a['usage'].get('prompt_tokens') or 0) + (a['usage'].get('completion_tokens') or 0),
@@ -355,6 +357,7 @@ def agent_metrics(s: dict, a: dict) -> dict:
 
 
 def summary(model: str, tag: str = ''):
+    print('Chỉ số cũ trên log thiếu final_assessment không đòi hỏi bằng chứng. Dùng run_agent_eval.py cho v3.')
     rows = [json.loads(l) for l in (OUT / f'agent_planted_{model}{tag}.jsonl').read_text(encoding='utf-8').splitlines() if l]
     dev = dev_ids(model)                                   # 20 tình huống đã dùng để tìm lỗi và sửa
     ctx_path = OUT / f'agent_planted_{model}_ctx.jsonl'

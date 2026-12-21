@@ -172,11 +172,20 @@ def _describe(feat: str, r: pd.Series) -> str:
 
 # ---------------------------------------------------------------- tạo bất thường giả lập để đánh giá
 
+def period_features(df: pd.DataFrame, start: pd.Period, end: pd.Period):
+    """Hậu kiểm cuối kỳ. Không dùng dòng ghi sổ sau end, kể cả khi tx_date thuộc kỳ cũ."""
+    month = df.post_date.dt.to_period('M')
+    snapshot = df.loc[month <= end].assign(month=month[month <= end])
+    x = build_features(snapshot)
+    day = build_day_features(snapshot)
+    return x.loc[month.loc[x.index].between(start, end)], day[day.month.between(start, end)]
+
+
 def inject_anomalies(df: pd.DataFrame, period_start: pd.Period, n_per_type: int = 400, seed: int = 7) -> pd.DataFrame:
     """Sinh giao dịch bất thường giả lập (cột is_injected, inject_type) trong giai đoạn từ period_start.
 
     - spike: số tiền gấp 8–15 lần, chọn khoản gốc < $300 để kết quả vẫn dưới hạn mức $5.000 (rule R02 không bắt)
-    - unusual_merchant: người chi mua ở cửa hàng thuộc nhóm chi phí họ chưa từng chi
+    - unusual_merchant: người chi mua ở cửa hàng thuộc nhóm chi phí chưa gặp trước kỳ kiểm tra
     - burst: 6 giao dịch trong cùng một ngày tại 6 cửa hàng khác nhau mà người đó từng mua (số tiền lệch 20–25%
       so với lần mua cũ để không trùng hệt giao dịch có sẵn, tránh rule trùng hóa đơn / chia nhỏ bắt một cách giả tạo)
     - late_post: ghi sổ trễ 45–200 ngày
@@ -187,7 +196,8 @@ def inject_anomalies(df: pd.DataFrame, period_start: pd.Period, n_per_type: int 
     """
     rng = np.random.default_rng(seed)
     pool = df[(df['month'] >= period_start) & (df['amount'] > 0)]
-    active = df.groupby('cardholder_id').size()
+    history = df[(df.post_date < period_start.start_time) & (df.amount > 0)]
+    active = history.groupby('cardholder_id').size()
     pool = pool[pool['cardholder_id'].map(active) >= 20]
     out = []
 
@@ -196,9 +206,9 @@ def inject_anomalies(df: pd.DataFrame, period_start: pd.Period, n_per_type: int 
     out.append(base.assign(inject_type='spike', source_index=base.index))
     pool = pool.drop(base.index)
 
-    used = df.groupby('cardholder_id')['expense_group'].agg(set)
+    used = history.groupby('cardholder_id')['expense_group'].agg(set)
     base = pool.sample(n_per_type * 3, random_state=seed + 1)
-    donors = pool.sample(n_per_type * 3, random_state=seed + 2)
+    donors = history.sample(n_per_type * 3, random_state=seed + 2)
     rows = []
     for (_, b), (_, dn) in zip(base.iterrows(), donors.iterrows()):
         if dn['expense_group'] not in used[b['cardholder_id']]:
@@ -214,9 +224,9 @@ def inject_anomalies(df: pd.DataFrame, period_start: pd.Period, n_per_type: int 
     pool = pool.drop(unusual['source_index'])
 
     n_bursts = max(1, n_per_type // 6)
-    positive = df[df['amount'] > 0]
+    positive = history
     n_merch = positive.groupby('cardholder_id')['merchant_norm'].nunique()
-    eligible = pool[pool['cardholder_id'].map(n_merch) >= 6]
+    eligible = pool[(pool['cardholder_id'].map(n_merch) >= 6) & (pool.tx_date >= period_start.start_time)]
     holders = eligible.drop_duplicates('cardholder_id').sample(n_bursts, random_state=seed + 3)
     rows = []
     for _, h in holders.iterrows():
@@ -231,11 +241,14 @@ def inject_anomalies(df: pd.DataFrame, period_start: pd.Period, n_per_type: int 
     out.append(pd.DataFrame(rows).assign(inject_type='burst'))
 
     base = pool.sample(n_per_type, random_state=seed + 4).copy()
-    base['post_date'] = base['tx_date'] + pd.to_timedelta(rng.integers(45, 200, len(base)), unit='D')
+    base['tx_date'] = base['post_date'] - pd.to_timedelta(rng.integers(45, 201, len(base)), unit='D')
     out.append(base.assign(inject_type='late_post', source_index=base.index))
 
     inj = pd.concat(out, ignore_index=True)
     inj['txn_id'] = [f'INJ-{i:05d}' for i in range(len(inj))]
+    inj['month'] = inj.post_date.dt.to_period('M')
+    if (inj.month < period_start).any() or (inj.post_date < inj.tx_date).any():
+        raise ValueError('Giao dịch giả lập nằm ngoài kỳ hoặc ghi sổ trước ngày mua')
     inj['is_injected'] = 1
     return inj
 
@@ -269,9 +282,10 @@ def build_day_features(df: pd.DataFrame) -> pd.DataFrame:
 
     d = df[df['amount'] > 0]
     day = (d.groupby(['cardholder_id', 'tx_date'])
-            .agg(n=('amount', 'size'), total=('amount', 'sum'), n_merch=('merchant_norm', 'nunique'),
-                 month=('month', 'first'))
+            .agg(n=('amount', 'size'), total=('amount', 'sum'), n_merch=('merchant_norm', 'nunique'))
             .reset_index().sort_values(['tx_date', 'cardholder_id'], ignore_index=True))
+    # Một người-ngày chỉ thuộc một kỳ, bất kể thứ tự các dòng ghi sổ.
+    day['month'] = day.tx_date.dt.to_period('M')
     day['lt'] = np.log10(day['total'])
     day['lt2'] = day['lt'] ** 2
     g = day.groupby('cardholder_id', sort=False)

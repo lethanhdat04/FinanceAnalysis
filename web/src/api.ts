@@ -129,7 +129,23 @@ export interface ReviewRequestRow {
   created_at?: string
 }
 
+export interface Verification {
+  user: string
+  role: Role
+  txn_id: string
+  kind: string
+  reference: string
+  note: string
+  period: string
+  approver: string
+  original_checked: boolean
+  confirmed: boolean
+  receipt_id: number | null
+}
+
 export interface CaseDetail {
+  document_checks?: { txn_id: string; r01: boolean; late: boolean; date: string; posted: string
+    verification: (Verification & { at: string }) | null }[]
   case: CaseRow
   allowed_actions: string[]
   transactions: CaseTxn[]
@@ -216,10 +232,14 @@ export const api = {
       body: JSON.stringify({ session_id, user }),
     }),
   reviewRequests: () => request<ReviewRequestRow[]>('/api/review-requests'),
+  verifyDocument: (caseId: string, body: Verification) =>
+    request<{ txn_id: string }>(`/api/cases/${enc(caseId)}/verify-document`, {
+      method: 'POST', body: JSON.stringify(body),
+    }),
   uploadReceipt: (id: string, body: { user: string; txn_id: string; filename: string; media_type: string; data_base64: string }) =>
     request<ReceiptResult>(`/api/cases/${enc(id)}/receipts`, { method: 'POST', body: JSON.stringify(body) }),
   calibration: () => request<CalibrationState>('/api/calibration'),
-  decideCalibration: (body: { key: string; decision: 'ap_dung' | 'tu_choi' | 'go_bo'; user: string; role: Role; note: string }) =>
+  decideCalibration: (body: { version: string; key: string; decision: 'ap_dung' | 'tu_choi' | 'go_bo'; user: string; role: Role; note: string }) =>
     request<{ key: string; status: string; cases_changed: number }>('/api/calibration/decide', {
       method: 'POST',
       body: JSON.stringify(body),
@@ -228,6 +248,7 @@ export const api = {
 
 // ---------------------------------------------------------------- học từ phản hồi (hướng B)
 export interface CalibrationProposal {
+  version: string
   key: string
   signal: string
   context: Record<string, string>
@@ -242,6 +263,7 @@ export interface CalibrationProposal {
 }
 
 export interface CalibrationRecord {
+  version: string
   key: string
   signal: string
   context: Record<string, string>
@@ -290,8 +312,10 @@ export interface AgentStep {
 }
 
 export interface AgentReport {
+  context_ids?: string[]
   summary: string
-  findings: { text: string; assessment: 'dang_lo_ngai' | 'co_the_giai_thich' | 'chua_du_thong_tin'; evidence: string[] }[]
+  final_assessment?: 'dang_lo_ngai' | 'co_the_giai_thich' | 'chua_du_thong_tin'
+  findings: { role?: 'support' | 'counter' | 'credit'; text: string; assessment: 'dang_lo_ngai' | 'co_the_giai_thich' | 'chua_du_thong_tin'; evidence: string[] }[]
   citations: { article_id: string; quote: string }[]
   items_to_verify: string[]
   recommended_action: string
@@ -299,7 +323,16 @@ export interface AgentReport {
   draft_review_request: { needed: boolean; route_to: 'ke_toan' | 'quan_ly'; reason: string; required_documents: string[] }
 }
 
+export type AgentStrategy = 'agent' | 'fixed' | 'hybrid' | 'evidence' | 'reconcile'
+
 export interface AgentRun {
+  strategy?: AgentStrategy
+  evidence_sources?: Record<string, string[]>
+  excluded_ids?: string[]
+  basis?: Record<string, string>
+  comparison?: { pair_count: number; ambiguous: boolean; price_doubled?: boolean }
+  routed?: boolean
+  expanded?: string[]
   kind?: 'dieu_tra'
   txn_id: string
   plan: { check: string; tool: string; why: string }[]
@@ -316,6 +349,7 @@ export interface AgentRun {
 }
 
 export interface AgentJob {
+  strategy?: AgentStrategy
   id: string
   status: 'dang_chay' | 'xong' | 'loi'
   phase: 'lap_ke_hoach' | 'dieu_tra' | 'viet_ho_so' | 'xong'
@@ -326,10 +360,10 @@ export interface AgentJob {
 }
 
 export const agentApi = {
-  start: (caseId: string, user: string, role: Role) =>
+  start: (caseId: string, user: string, role: Role, strategy: AgentStrategy) =>
     request<{ job_id: string }>(`/api/cases/${enc(caseId)}/investigate`, {
       method: 'POST',
-      body: JSON.stringify({ user, role }),
+      body: JSON.stringify({ user, role, strategy }),
     }),
   job: (jobId: string) => request<AgentJob>(`/api/jobs/${enc(jobId)}`),
   createReview: (

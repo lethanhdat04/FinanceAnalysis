@@ -8,8 +8,10 @@ Hệ thống chỉ đề xuất; một hiệu chỉnh chỉ có hiệu lực khi
 Mức đích lấy từ mức gốc đã lưu khi nạp dữ liệu (transactions.final_level); chỉ hồ sơ có tín hiệu bị hiệu chỉnh tác động
 mới được tính lại từ tín hiệu, nên đổi cấu hình rule / mô hình sau khi nạp không làm đổi mức hàng loạt.
 """
+import hashlib
+import json
 import pandas as pd
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app.models import AuditLog, Calibration, Case, Decision, Transaction
@@ -76,8 +78,15 @@ class CalibrationService:
         cal = RuleCalibrator(**cfg).fit(fb, active=active) if len(fb) else RuleCalibrator(**cfg)
         current = {p.key: p for p in cal.proposals + cal.revoked}
         open_sig = self._open_signals(s)
+        members = {}
         for p in current.values():
-            p.affected = int(p.matches(open_sig).sum())
+            matched = open_sig.loc[p.matches(open_sig), ['case_id', 'txn_id']]
+            members[p.key] = sorted(matched.itertuples(index=False, name=None))
+            p.affected = len(matched)
+
+        def versioned(data):
+            payload = json.dumps([cfg, data, members.get(data['key'], [])], sort_keys=True, default=str)
+            return dict(data, version=hashlib.sha256(payload.encode()).hexdigest())
 
         summary = []
         for sig in CALIBRATABLE + MODEL_SIGNALS + PROTECTED:
@@ -95,16 +104,16 @@ class CalibrationService:
             prev = None if c is None else {'status': c.status, 'decided_by': c.decided_by, 'note': c.note,
                                            'n': (c.stats or {}).get('n'),
                                            'decided_at': c.decided_at.isoformat() if c.decided_at else None}
-            return {**p.as_dict(), 'previous': prev}
+            return versioned({**p.as_dict(), 'previous': prev})
 
         def record(c: Calibration) -> dict:
             now = current.get(c.key)
             title = Proposal(c.signal, c.context, 0, 0, 0.0).title()
-            return {'key': c.key, 'signal': c.signal, 'context': c.context, 'status': c.status, 'text': c.text, 'title': title,
+            return versioned({'key': c.key, 'signal': c.signal, 'context': c.context, 'status': c.status, 'text': c.text, 'title': title,
                     'stats': c.stats, 'decided_by': c.decided_by, 'note': c.note,
                     'decided_at': c.decided_at.isoformat() if c.decided_at else None,
                     'now': now.as_dict() if now else None,
-                    'revoke_suggested': c.status == 'dang_ap_dung' and c.key in {p.key for p in cal.revoked}}
+                    'revoke_suggested': c.status == 'dang_ap_dung' and c.key in {p.key for p in cal.revoked}})
 
         return {
             'settings': cfg,
@@ -116,10 +125,18 @@ class CalibrationService:
         }
 
     # ------------------------------------------------------------ quyết định của quản lý
-    def decide(self, s: Session, key: str, decision: str, user: str, role: str, note: str = '') -> dict:
+    def decide(self, s: Session, key: str, decision: str, user: str, role: str, note: str = '', *, version: str) -> dict:
         if role != 'quan_ly':
             raise CalibrationError('Chỉ quản lý được duyệt hoặc gỡ hiệu chỉnh')
+        # Serialize managers and keep feedback/case changes out until this transaction ends.
+        if s.get_bind().dialect.name == 'postgresql':
+            s.execute(text('LOCK TABLE calibrations IN SHARE ROW EXCLUSIVE MODE'))
+            s.execute(text('LOCK TABLE cases, decisions IN SHARE MODE'))
         st = self.state(s)
+        collection = st['active'] if decision == 'go_bo' else st['proposals']
+        shown = next((item for item in collection if item['key'] == key), None)
+        if shown is not None and version != shown['version']:
+            raise CalibrationError('Đề xuất đã thay đổi. Vui lòng xem lại số liệu trước khi quyết định.')
         c = s.get(Calibration, key)
         if decision in ('ap_dung', 'tu_choi'):
             p = next((x for x in st['proposals'] if x['key'] == key), None)
@@ -155,9 +172,11 @@ class CalibrationService:
 
     def relevel(self, s: Session, user: str) -> list[dict]:
         """Đặt lại mức hồ sơ theo các hiệu chỉnh đang áp dụng (xem docstring module)."""
-        rows = s.execute(select(Transaction.txn_id, Transaction.case_id, Transaction.final_level)
+        rows = s.execute(select(Transaction.txn_id, Transaction.case_id, Transaction.final_level,
+                                Transaction.tx_date, Transaction.post_date)
                          .join(Case, Case.id == Transaction.case_id).where(Case.status.not_in(FINAL))).all()
-        txns = pd.DataFrame(rows, columns=['txn_id', 'case_id', 'final_level'])
+        txns = pd.DataFrame(rows, columns=['txn_id', 'case_id', 'final_level','tx_date','post_date'])
+        late_cases = {cid for _,cid,_,d,p in rows if (p-d).days>30}
         original = txns.assign(r=txns['final_level'].map(RANK).fillna(0)).groupby('case_id')['r'].max()
         sig = self.signals[self.signals['txn_id'].isin(set(txns['txn_id']))]
         sig = sig.assign(case_id=sig['txn_id'].map(dict(zip(txns['txn_id'], txns['case_id']))))
@@ -175,6 +194,8 @@ class CalibrationService:
             if case.id not in target.index:
                 continue
             new, cur = int(target[case.id]), RANK.get(case.level, 0)
+            if case.id in late_cases:
+                new = max(1,new)
             if new == cur or (case.status != OPEN_STATUS and new < cur):
                 continue
             to = {v: k for k, v in RANK.items()}[new]

@@ -138,7 +138,8 @@ function useDecide(onDone: (msg: string) => void) {
   const qc = useQueryClient()
   const { user } = useUser()
   return useMutation({
-    mutationFn: (v: { key: string; decision: 'ap_dung' | 'tu_choi' | 'go_bo'; note: string }) =>
+    onError: () => qc.invalidateQueries({ queryKey: ['calibration'] }),
+    mutationFn: (v: { version: string; key: string; decision: 'ap_dung' | 'tu_choi' | 'go_bo'; note: string }) =>
       api.decideCalibration({ ...v, user: user.id, role: user.role }),
     onSuccess: (r, v) => {
       onDone(
@@ -191,11 +192,11 @@ function ProposalItem({ p, tau, manager, onDone }: ItemProps & { p: CalibrationP
             onChange={(e) => setNote(e.target.value)}
           />
           <button type="button" className="btn-primary" disabled={decide.isPending}
-            onClick={() => decide.mutate({ key: p.key, decision: 'ap_dung', note })}>
+            onClick={() => decide.mutate({ version: p.version, key: p.key, decision: 'ap_dung', note })}>
             Áp dụng
           </button>
           <button type="button" className="btn" disabled={decide.isPending}
-            onClick={() => decide.mutate({ key: p.key, decision: 'tu_choi', note })}>
+            onClick={() => decide.mutate({ version: p.version, key: p.key, decision: 'tu_choi', note })}>
             Từ chối
           </button>
         </div>
@@ -225,7 +226,7 @@ function ActiveItem({ c, tau, manager, onDone }: ItemProps & { c: CalibrationRec
           <input aria-label="Ghi chú khi gỡ" placeholder="Lý do gỡ (không bắt buộc)" value={note}
             onChange={(e) => setNote(e.target.value)} />
           <button type="button" className="btn" disabled={decide.isPending}
-            onClick={() => decide.mutate({ key: c.key, decision: 'go_bo', note })}>
+            onClick={() => decide.mutate({ version: c.version, key: c.key, decision: 'go_bo', note })}>
             Gỡ hiệu chỉnh
           </button>
         </div>

@@ -378,6 +378,9 @@ function ActionPanel({ d, meta }: { d: Detail; meta: Meta }) {
   return (
     <section className="panel">
       <h2>Xử lý hồ sơ</h2>
+      {d.document_checks?.some((x) => !x.verification) && (
+        <p className="over">Kế toán cần xác minh từng khoản trong thẻ Chứng từ trước khi chấp nhận hoặc phê duyệt.</p>
+      )}
       {d.allowed_actions.length === 0 && (
         <p className="muted">
           {user.role === 'ke_toan' && d.case.status === 'Chờ phê duyệt'
@@ -394,6 +397,7 @@ function ActionPanel({ d, meta }: { d: Detail; meta: Meta }) {
             key={a}
             type="button"
             className={action === a ? 'btn-primary' : 'btn'}
+            disabled={['chap_nhan', 'phe_duyet'].includes(a) && d.document_checks?.some((x) => !x.verification)}
             aria-pressed={action === a}
             onClick={() => {
               setAction(action === a ? null : a)
@@ -535,6 +539,7 @@ function Receipts({ d }: { d: Detail }) {
   const tooBig = file !== null && file.size > MAX_RECEIPT_MB * 1024 * 1024
   return (
     <Section title="Chứng từ">
+      {d.document_checks?.map((x) => <ConfirmDocument key={x.txn_id + user.id} d={d} check={x} receipts={done} />)}
       <p className="muted">
         Nộp ảnh hóa đơn cho một giao dịch: AI chỉ chép thông tin trên ảnh, hệ thống tự đối chiếu số tiền, ngày, người bán,
         phép cộng các dòng hàng và mô tả mặt hàng (làm rõ R01).
@@ -607,5 +612,68 @@ function Receipts({ d }: { d: Detail }) {
         </article>
       ))}
     </Section>
+  )
+}
+
+function ConfirmDocument({ d, check, receipts }: {
+  d: Detail
+  check: NonNullable<Detail['document_checks']>[number]
+  receipts: ReceiptResult[]
+}) {
+  const { user } = useUser()
+  const qc = useQueryClient()
+  const [kind, setKind] = useState('hoa_don')
+  const v = check.verification
+  const mut = useMutation({
+    mutationFn: (form: FormData) => api.verifyDocument(d.case.id, {
+      user: user.id, role: user.role, txn_id: check.txn_id, kind,
+      reference: String(form.get('reference') ?? ''), note: String(form.get('note') ?? ''),
+      approver: String(form.get('approver') ?? ''), period: String(form.get('period') ?? ''),
+      confirmed: form.has('confirmed'), original_checked: form.has('original'),
+      receipt_id: Number(form.get('receipt_id')) || null,
+    }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['case', d.case.id] }),
+  })
+  return (
+    <fieldset>
+      <legend>{check.txn_id} · {check.r01 && 'Điều 7 '}{check.late && 'Điều 9'}</legend>
+      <p>Mua ngày {fmtDate(check.date)} · Ghi sổ ngày {fmtDate(check.posted)}</p>
+      {v && <p><strong>Đã xác minh</strong> · {v.user} · {new Date(v.at).toLocaleString('vi-VN')} · {v.reference}
+        {v.period && ' · Kỳ ' + v.period}{v.approver && ' · Người xác nhận ' + v.approver}<br />{v.note}</p>}
+      {user.role === 'ke_toan' && !['Chấp nhận','Đã duyệt','Từ chối'].includes(d.case.status) && (
+        <details open={!v}>
+          <summary>{v ? 'Cập nhật căn cứ' : 'Xác minh chứng từ'}</summary>
+          <form className="action-form" onSubmit={(e) => {
+            e.preventDefault()
+            mut.mutate(new FormData(e.currentTarget))
+          }}>
+            <label>Loại căn cứ
+              <select value={kind} onChange={(e) => setKind(e.target.value)}>
+                <option value="hoa_don">Hóa đơn chi tiết</option>
+                {!check.late && <option value="bang_ke">Bản kê mặt hàng</option>}
+                {!check.late && <option value="giai_trinh">Giải trình mất hóa đơn có xác nhận</option>}
+              </select>
+            </label>
+            {kind === 'hoa_don' && <label>Nguồn
+              <select name="receipt_id">
+                <option value="">Hồ sơ lưu ngoài hệ thống</option>
+                {receipts.filter((r) => r.txn_id === check.txn_id && r.id && r.ket_luan === 'khop').map((r) =>
+                  <option key={r.id} value={r.id}>{r.filename}</option>)}
+              </select>
+            </label>}
+            <label>Số chứng từ hoặc mã lưu trữ <input name="reference" required maxLength={180} /></label>
+            {kind === 'giai_trinh' && <label>Thủ trưởng đã xác nhận <input name="approver" required maxLength={150} /></label>}
+            {check.late && <>
+              <label>Kỳ hạch toán <input name="period" type="month" required /></label>
+              <label><input type="checkbox" name="original" required /> Đã đối chiếu ngày phát sinh với hóa đơn gốc</label>
+            </>}
+            <label>Kết quả đối chiếu <textarea name="note" required maxLength={2000} /></label>
+            <label><input name="confirmed" type="checkbox" required /> Tôi đã kiểm tra căn cứ của giao dịch này</label>
+            <button type="submit" className="btn-primary" disabled={mut.isPending}>Lưu xác minh</button>
+            {mut.error && <ErrorNote error={mut.error} />}
+          </form>
+        </details>
+      )}
+    </fieldset>
   )
 }
