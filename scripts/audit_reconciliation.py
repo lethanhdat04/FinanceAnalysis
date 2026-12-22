@@ -13,7 +13,7 @@ from src.evidence_agent import select_rows
 from src.reconciliation import reconcile,key
 
 
-def audit():
+def audit(dev_key=None):
     df=add_expense_group(load_pcard())
     b,a=load_reference()
     hits=run_rules(df,budgets=b,approved=a)
@@ -29,8 +29,19 @@ def audit():
     df['final_level']='Bình thường'
     history=df.groupby('cardholder_id').indices
     owner=df.set_index('txn_id').cardholder_id
+    if dev_key is not None:
+        plan = pd.read_csv(dev_key)
+        plan = plan.loc[plan.split == 'dev']
+        if len(plan) != 40 or not plan.txn_id.is_unique:
+            raise ValueError('Expected 40 development cases')
     for rule in ('R03','R04'):
-        targets=hits.loc[hits.rule_id==rule].sort_values('txn_id').sample(n=100,random_state=415)
+        targets = hits.loc[hits.rule_id == rule].sort_values('txn_id')
+        if dev_key is None:
+            targets = targets.sample(n=100,random_state=415)
+        else:
+            targets = targets[targets.txn_id.isin(plan.loc[plan.stratum == rule, 'txn_id'])]
+            if len(targets) != 6:
+                raise ValueError('Development set does not match snapshot')
         stats=Counter()
         for h in targets.itertuples(index=False):
             t=h.txn_id
@@ -58,4 +69,7 @@ def audit():
 
 
 if __name__=='__main__':
-    audit()
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--dev-key', type=Path, help='PCard100/key.csv, dev R03/R04 only')
+    audit(parser.parse_args().dev_key)

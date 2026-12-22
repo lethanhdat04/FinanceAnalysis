@@ -1,5 +1,6 @@
 """No-reference reconciliation and conservative checks for observable claims."""
 import re
+import unicodedata
 from decimal import Decimal
 from itertools import combinations
 from statistics import median
@@ -73,27 +74,81 @@ def reconcile(case, rows, origins):
     return related,credits,signals
 
 
+# Check claims inside their own clause. A disclaimer in another field cannot
+# cancel an assertion. Keep decimal separators inside amounts.
+_BOUNDARY = re.compile(r'(?:[;:!?\n]|(?<!\d)[.,]|[.,](?!\d)|\b(?:nhưng|tuy nhiên|song|trái lại|dù vậy|vậy mà)\b)')
+_REFUND = re.compile(
+    r'\b(?:đã (?:được )?(?:hoàn(?! thành| thiện| tất| cảnh)(?: trả| lại)?|ghi có|bù trừ|khớp đúng đơn)'
+    r'|(?:xác nhận|khẳng định|chắc chắn) (?:việc )?(?:hoàn(?! thành| thiện| tất| cảnh)|cùng đơn|đúng đơn|khớp|bù trừ)'
+    r'|hoàn (?:trả )?(?:đủ|toàn bộ|đúng đơn)|khớp (?:đúng )?(?:với )?đơn'
+    r'|đủ căn cứ (?:bù trừ|tất toán)|(?:tiền|khoản chi) (?:được hoàn lại|đã về tài khoản))\b')
+# Match only an immediately governing denial or evidential hedge. In particular
+# "không có mã đơn" on its own does not negate a subsequent assertion.
+_DENIAL = re.compile(
+    r'\b(?:(?:chưa|không|chẳng)(?: thể| được| đủ| có| nên| thể coi| được phép| có đủ)?'
+    r'|chưa thể xác minh được|thiếu|khó có thể|khó|cần|phải|cần phải)'
+    r'(?: (?:đủ |có )?(?:căn cứ|bằng chứng|cơ sở|dữ kiện|chứng từ|thông tin|dữ liệu)(?: liên kết)?)?'
+    r'(?: để)?(?: (?:xác nhận|kết luận|khẳng định|xác định|chứng minh|xác minh|kiểm tra|coi|xem|nói|suy ra))?'
+    r'(?: (?:rằng|liệu|là|việc|được|đó là|khoản này|giao dịch này|đơn hàng|ngân hàng|người bán|nhà cung cấp)){0,3}\s*$')
+_CREDIT = re.compile(r'\b(?:hoàn(?! thành| cảnh| thiện)|ghi có|khoản âm|bù trừ|ứng viên|cùng đơn|khớp đơn)\b')
+_UNCERTAIN = re.compile(r'\b(?:ứng viên|chưa (?:xem là|có|đủ|thể|xác|rõ|khớp|kết luận|được|khẳng định)'
+                        r'|không (?:đủ|thể|có mã|xác nhận|khẳng định|có căn cứ|có cơ sở)'
+                        r'|thiếu (?:liên kết đơn|mã|liên kết|căn cứ)|cần (?:xác minh|đối chiếu|kiểm tra)|mơ hồ)\b')
+
+
+def _clean(value):
+    return ' '.join(unicodedata.normalize('NFC', str(value or '')).casefold().split())
+
+
+def _unsupported(clause):
+    for claim in _REFUND.finditer(clause):
+        prefix = clause[:claim.start()]
+        if re.match(r'[^,;.!?]{0,40}\bhay (?:chưa|không)\s*$', clause[claim.end():]):
+            continue
+        if _DENIAL.search(prefix):
+            continue
+        # "chưa xác nhận là đã hoàn đủ" has one governing denial.
+        if re.search(r'\b(?:chưa|không) (?:thể )?(?:xác nhận|khẳng định|kết luận) (?:là |rằng )?$', prefix):
+            continue
+        return True
+    return False
+
+
 def reasoning_flags(report, rules, unverified=False, surge=False):
-    """Screen prose, not citations or Python-supplied IDs. Not a semantic or human judge."""
-    fs = report.get('findings',[])
-    reasons = ' '.join(f.get('text','') for f in fs).casefold()
-    text = (report.get('summary','')+' '+reasons).casefold()
+    """Vietnamese consistency screen, not a semantic judge. No access to the answer key."""
+    findings = report.get('findings') or []
+    texts = [_clean(f.get('text')) for f in findings]
+    reasons = ' '.join(texts)
+    all_text = texts + [_clean(report.get(k)) for k in ('summary', 'recommendation_reason')]
+    clauses = [c.strip() for s in all_text for c in _BOUNDARY.split(s) if c.strip()]
     flags = []
-    def has(expr):
-        return bool(re.search(expr,reasons))
-    if len(set(re.findall(r'\w+',reasons))) < 8:
+    if len(set(re.findall(r'\w+', reasons))) < 8:
         flags.append('Thiếu giải thích cụ thể.')
-    if 'R03' in rules and not (has('trùng|lặp|hai lần|thu hai') and has('số tiền|cùng tiền|bằng nhau|cùng mức|cùng giá|bằng tiền|đồng giá')):
+    if 'R03' in rules and not any(
+            re.search(r'trùng|lặp|hai lần|thu hai', s) and
+            re.search(r'số tiền|cùng tiền|bằng nhau|cùng mức|cùng giá|bằng tiền|đồng giá', s)
+            for s in texts):
         flags.append('Nêu căn cứ số tiền của nghi vấn thu trùng.')
-    if 'R04' in rules and not (has('chia|tách|nhiều khoản') and has('ngưỡng|hạn mức|vượt')):
-        flags.append('Giải thích các khoản mua so với hạn mức.')
-    if 'R07' in rules and not has('nhà cung cấp|duyệt|danh sách'):
+    if 'R04' in rules:
+        def split_evidence(s):
+            explicit = re.search(r'chia nhỏ|tách (?:nhỏ|đơn|giao dịch)|nhiều khoản', s)
+            aggregate = (re.search(r'(?:mỗi|từng|đều|từng giao dịch|từng lần).{0,36}(?:dưới|không vượt)', s)
+                         and re.search(r'(?:tổng|cộng dồn).{0,65}(?:vượt|cao hơn)', s))
+            return (explicit or aggregate) and re.search(r'ngưỡng|hạn mức|giới hạn', s)
+        if not any(split_evidence(s) for s in texts) or any(
+                re.search(r'(?:tổng|cộng dồn).{0,42}(?:(?:không|chưa) (?:vượt|cao hơn)|(?:vẫn )?dưới) (?:hạn mức|ngưỡng|giới hạn)', s)
+                for s in clauses):
+            flags.append('Giải thích các khoản mua so với hạn mức.')
+    if 'R07' in rules and not re.search('nhà cung cấp|duyệt|danh sách', reasons):
         flags.append('Nêu tình trạng duyệt nhà cung cấp.')
-    if surge and (not has('tăng|cao hơn|gấp|vọt') or has('giảm mạnh|rẻ hơn|thấp hơn trước')):
+    if surge and (not re.search('tăng|cao hơn|gấp|vọt', reasons) or any(
+            re.search(r'giảm mạnh|rẻ hơn|thấp hơn trước|(?:không|chưa) (?:hề )?tăng|giá giảm', c)
+            for c in clauses)):
         flags.append('Đối chiếu đúng chiều biến động giá.')
     if unverified:
-        if not has('hoàn|ghi có|khoản âm') or not has('chưa|không đủ|không thể|ứng viên|không có mã|cần xác minh'):
+        credit_notes = [s for s, f in zip(texts, findings) if f.get('role') == 'credit']
+        if not any(_CREDIT.search(s) and _UNCERTAIN.search(s) for s in (credit_notes or texts)):
             flags.append('Giải thích vì sao chưa xác nhận được khoản hoàn.')
-        if re.search(r'(?<!chưa )(?<!không )(?:đã hoàn đủ|đã hoàn toàn bộ|chắc chắn cùng đơn|xác nhận đã hoàn|đã khớp đúng đơn)',text):
+        if any(_unsupported(c) for c in clauses):
             flags.append('Không xác nhận đã hoàn khi thiếu căn cứ liên kết.')
     return flags

@@ -3,11 +3,6 @@ import re
 
 import numpy as np
 import pandas as pd
-from sklearn.compose import ColumnTransformer
-from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.linear_model import LogisticRegression
-from sklearn.pipeline import make_pipeline
-from sklearn.preprocessing import KBinsDiscretizer, OneHotEncoder
 
 GENERIC_DESC = {'GENERAL PURCHASE', 'ORDER SUMMARY ITEM', ''}
 
@@ -44,6 +39,12 @@ def split(df: pd.DataFrame):
 
 def make_model(text_col: str, with_context: bool = True, C: float = 4.0):
     """TF-IDF ký tự (3–5) trên cột văn bản; tùy chọn thêm đơn vị (one-hot) và số tiền (10 khoảng log)."""
+    from sklearn.compose import ColumnTransformer
+    from sklearn.feature_extraction.text import TfidfVectorizer
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.pipeline import make_pipeline
+    from sklearn.preprocessing import KBinsDiscretizer, OneHotEncoder
+
     tfidf = TfidfVectorizer(analyzer='char_wb', ngram_range=(3, 5), min_df=3, sublinear_tf=True, max_features=300_000)
     parts = [('text', tfidf, text_col)]
     if with_context:

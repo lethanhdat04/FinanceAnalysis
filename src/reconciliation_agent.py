@@ -10,7 +10,7 @@ from src.reconciliation import reconcile, reasoning_flags
 
 INSTRUCTIONS = GUIDE + """
 Nêu rõ bằng chứng trong reason: trùng số tiền, dấu hiệu chia nhỏ so với hạn mức, tình trạng duyệt
-nhà cung cấp tùy cảnh báo. candidate_only và candidate_pair chỉ là ứng viên. Dù tổng bằng
+nhà cung cấp tùy cảnh báo. candidate_only và candidate_pair chỉ là ứng viên. conflicting_reference là khoản khác mã, không bù trừ. Dù tổng bằng
 giao dịch, khi thiếu mã đơn không khẳng định đã hoàn. Giải thích khoản âm trong credit_review.
 Khi có ứng viên hoàn đủ nhưng thiếu liên kết thì chưa đủ thông tin và cần yêu cầu chứng từ.
 Nếu không có căn cứ bù trừ, khoản trùng hoặc chia nhỏ còn đáng lo. Khi price_doubled là true,
@@ -67,7 +67,7 @@ class ReconciliationAgent(InvestigationAgent):
             emit('step',trace[-1])
         related, credits, signals = reconcile(case,rows,origins)
         total = signals['same_reference_credit_amount']
-        unverified = any(r['basis'].startswith('candidate') for r in credits.values())
+        unverified = any(r['basis'] != 'same_reference' for r in credits.values())
         selected = {tid,*related,*credits}
         context = sorted(set(rows)-selected)
         packet = dict(case=llm_view(case),related=related,credits=credits,lookups=facts,articles=articles,
