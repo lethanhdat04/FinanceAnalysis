@@ -42,9 +42,9 @@ Model experiments use the notebooks and evaluation scripts. The agent tables use
 
 | Component | Method | Result |
 |---|---|---|
-| Expense classification (14 MCC-labelled training classes, 16 reporting groups) | TF-IDF on description + merchant, plus agency and amount | **95.0% accuracy, 94.1% macro-F1** (merchant-lookup baseline: 88.9% / 91.0%); unseen merchants **72.8%** vs 11.5% |
+| Expense classification (14 MCC-labelled training classes, 16 reporting groups) | TF-IDF on description + merchant, plus agency and amount | **95.0% accuracy, 94.1% macro-F1** (merchant-lookup baseline: 88.9% / 91.0%); unseen merchants **72.8%** vs 11.5%. The description-only variant, which the app uses for Amazon and general stores, scores 69.2% accuracy, 65.1% macro-F1 on the same labelled data |
 | Rule engine (9 business rules) | pandas, thresholds in `config/rules.toml` | All 485,616 transactions in ~8 s; 3.4% end up as high alert |
-| Anomaly detection | Isolation Forest, 8 behavioural features, period-end snapshots | ROC-AUC **0.860**, AP **0.179** on 1,596 injected anomalies. Top 3% captures 43% (z-score 13%). At validation thresholds, rules and both models flag 958/1,596. |
+| Anomaly detection | Isolation Forest, 8 behavioural features, period-end snapshots | ROC-AUC **0.860**, AP **0.179** on 1,596 injected anomalies. Top 3% captures 43% (z-score 13%). At validation thresholds, rules and both models flag 958/1,596: bursts 98%, late posting 78%, inflated amounts 37%, unseen expense groups 27%. |
 | Policy retrieval (26-article policy, 50 questions) | BM25 (syllable bigrams) + MiniLM embeddings, reciprocal rank fusion | Recall@3 **0.91**, Recall@5 **0.97**, MRR 0.844 |
 | LLM explanations (16 cases, gpt-oss-120b on Groq) | Strict JSON schema, citations restricted to retrieved articles | 16/16 valid JSON, **97% of citations verified verbatim**, 100% of rule violations covered |
 | LLM vs code for rule checking (44 transactions) | Same rule spec given to the LLM | LLM 89%, code 100% — and the disagreement exposed a real bug in the code (below) |
@@ -55,7 +55,7 @@ Model experiments use the notebooks and evaluation scripts. The agent tables use
 | Hybrid investigation (v5) | 42 synthetic cases, 14 templates, paired against both v4 methods | All four criteria met on **17/42** Hybrid, **26/42** planning and **37/42** fixed. Hybrid uses 42.5% fewer tokens than fixed. |
 | Hybrid reconciliation (v7) | 16 new synthetic cases, 8 templates, two versions | Five checks met on **8/16** v7 and **3/16** v6. v7 used 78.6% more tokens. |
 | Hybrid investigation (v6) | 16 fresh synthetic cases, 8 pairs, 4 methods | All four criteria met on **12/16** v6, **5/16** v5, **7/16** planning and **9/16** fixed. v6 uses 80.7% fewer tokens than fixed. |
-| Receipt checking for rule R01 (Find it again, ICDAR 2023) | Claude transcribes the receipt into a fixed schema; code checks arithmetic, matches amount/date/seller to the card transaction | Edited-receipt detection on the untouched val split: arithmetic precision **0.43**, recall 0.39, 11% of genuine receipts flagged; ~0.017 USD per image (`scripts/run_receipt_eval.py`) |
+| Receipt checking for rule R01 (Find it again, ICDAR 2023) | Claude transcribes the receipt into a fixed schema; code checks arithmetic, matches amount/date/seller to the card transaction | Edited-receipt detection on the untouched val split: arithmetic precision **0.43**, recall 0.39, 11% of genuine receipts flagged (combined with the visual signs: recall 0.48, 23% flagged); ~0.017 USD per image (`scripts/run_receipt_eval.py`) |
 
 ### Things the evaluation caught
 
