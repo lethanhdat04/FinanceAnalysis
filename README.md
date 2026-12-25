@@ -5,7 +5,8 @@
 
 The system helps an accountant decide which card transactions need a closer look, and why.
 Deterministic rules handle everything that can be stated exactly; machine learning and LLMs are used only
-where rules cannot do the job, and every LLM output is checked by code before it is shown.
+where rules cannot do the job. In explanations and investigation reports, code checks quotes, amounts, percentages and
+rule IDs before they are shown.
 The final decision always stays with a human.
 
 ![AI explanation of a review case: code findings first, then the LLM summary with policy articles quoted in the margin](docs/screenshots/ai-explanation.png)
@@ -82,7 +83,8 @@ Model experiments use the notebooks and evaluation scripts. The agent tables use
 - **Receipt check (R01):** upload a receipt image to a case; the model only transcribes it, and code decides whether it
   matches the transaction (*matches / needs review / not enough information*).
 - **Tool-calling assistant** (5 tools). It can *propose* a review request, but nothing is saved until a human confirms.
-- **Investigation agent** running as a background job with step-by-step progress; evidence and recommended actions are
+- **Investigation** running as a background job with step-by-step progress. By default code runs six fixed queries and the
+  LLM writes the report; a planning agent is an option; evidence and recommended actions are
   constrained by enums to transactions it actually read and to the conclusions an accountant may reach when reviewing
   (a high-alert case never gets "accept", per article 6).
 - **Learning from accountant feedback:** per-signal "correct / false alert" ratings feed a Beta posterior per context.
@@ -92,7 +94,7 @@ Model experiments use the notebooks and evaluation scripts. The agent tables use
 ## Tech stack
 
 Python 3.13 · pandas · scikit-learn · SHAP · fastembed (ONNX) · rank-bm25 · Claude Sonnet 5.5 (Groq gpt-oss as fallback) ·
-FastAPI · SQLAlchemy 2 · PostgreSQL 17 · React + Vite + TypeScript · pytest (246 tests) · Docker Compose + Caddy for deployment
+FastAPI · SQLAlchemy 2 · PostgreSQL 17 · React + Vite + TypeScript · pytest (315 tests) · Docker Compose + Caddy for deployment
 
 ## Run it
 
@@ -130,7 +132,7 @@ web/        React review UI
 notebooks/  01 EDA → 08 feedback, complemented by scripts/
 config/     rule thresholds and feedback parameters
 data/       raw public data, spending policy, evaluation sets, recorded LLM runs
-tests/      246 tests (rules, anomaly, LLM verification, agent, receipts, API, feedback)
+tests/      315 tests (rules, anomaly, LLM verification, agent, receipts, API, feedback)
 deploy/     Caddyfile and web image for the production compose file
 ```
 
@@ -200,9 +202,11 @@ before subsequent tuning. No inference about fraud prevalence follows from these
 
 ## Hybrid Agent (v5)
 
-The v5 panel offered three strategies. The API field strategy defaults to agent
-(v4 planner). Select fixed for the six-query baseline or hybrid for rule-directed retrieval,
-a bounded optional routing decision and a compact report with evidence for and against.
+The panel and the API field strategy now default to fixed, the six-query baseline, because it met
+more criteria than the planner in every paired set. A post-hoc breakdown of the three held-out sets shows that most of
+the gap comes from unapproved-vendor alerts (R07: 30/37 against 13/37), where the planner looked up the history of the same item
+in only 4 cases; the other alert types are close (48/69 against 46/69). Select agent for the v4 planner or hybrid for
+rule-directed retrieval, a bounded optional routing decision and a compact report with evidence for and against.
 A warning in the report requires manual verification. This experiment does not demonstrate
 higher reliability for Hybrid. The compact report sometimes omits the anchor ID or returns
 a counterargument without an evidence ID.
@@ -229,8 +233,8 @@ same-label findings and excluding extra IDs, respectively. Do not compare scores
 
 ## Evidence-managed Hybrid (v6)
 
-Select Hybrid v6 in the investigation panel or use strategy=evidence in the investigate endpoint.
-The default remains agent. The fixed and hybrid strategies reproduce the six-query baseline
+Select "Hệ thống chọn bằng chứng" (Hybrid v6) in the investigation panel or use strategy=evidence in the investigate endpoint.
+The default is fixed. The fixed and hybrid strategies reproduce the six-query baseline
 and Hybrid v5. Python attaches the anchor and retrieved related IDs. Only selected rows go to
 the writer. It explains matching credits separately. IDs in findings, evidence_sources and
 excluded_ids can be inspected independently of the generated prose. A shared order number
@@ -257,7 +261,7 @@ examples. Use new cases and independent human ratings for future claims.
 
 ## Hybrid v7 and document checks
 
-Select Hybrid v7 in the investigation panel (strategy=reconcile). A possible match by amount
+Select "Hệ thống đối chiếu khoản hoàn" (Hybrid v7) in the investigation panel (strategy=reconcile). A possible match by amount
 or a pair of credits with no shared reference is a candidate for review. Word checks can flag
 a negated assertion incorrectly. Each R01 transaction requires manual supporting evidence.
 Posting more than 30 days after purchase requires checking the original invoice and recording
@@ -277,8 +281,9 @@ includes the frozen source for offline replay. From its extracted root run:
 
 The archived v7 uses a single input transaction per alert. After the trial the application
 normalized dates for additional members of multi-transaction cases. Replay uses the exact
-original source and protocol. For earlier protocols that pin app/workflow.py, use the original
-source in a separate offline copy. Never replace document checks in a deployed instance.
+original source and protocol. The v4, v5 and v6 protocols pin app/workflow.py,
+src/llm.py, the investigation modules and the policy text, which have changed since. Their replay
+commands stop with a mismatch on this checkout, so use the original source in a separate offline copy. Never replace document checks in a deployed instance.
 
 Each arm saw the same 16 synthetic scenarios once. The original rule code for the chosen rule
 ran on transactions available at the cutoff. The all_checks column requires verdict, action,

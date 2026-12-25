@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { api, type CalibrationProposal, type CalibrationRecord, type CalibrationState } from '../api'
+import { api, fmtTime, type CalibrationProposal, type CalibrationRecord, type CalibrationState } from '../api'
 import { ErrorNote, Section } from '../components'
 import { useUser } from '../user'
 
@@ -72,7 +72,7 @@ export default function Calibration() {
                     {c.text}
                     <span className="sub">
                       {STATUS[c.status]} bởi {c.decided_by}
-                      {c.decided_at && `, ${new Date(c.decided_at).toLocaleString('vi-VN')}`}
+                      {c.decided_at && `, ${fmtTime(c.decided_at)}`}
                       {c.note && `. Ghi chú: ${c.note}`}
                     </span>
                   </li>
@@ -215,7 +215,7 @@ function ActiveItem({ c, tau, manager, onDone }: ItemProps & { c: CalibrationRec
       {c.now ? <Evidence p={c.now} tau={tau} /> : <p className="sub">Chưa đủ phản hồi mới để đánh giá lại.</p>}
       <span className="sub">
         Áp dụng bởi {c.decided_by}
-        {c.decided_at && `, ${new Date(c.decided_at).toLocaleString('vi-VN')}`}
+        {c.decided_at && `, ${fmtTime(c.decided_at)}`}
         {c.note && `. Ghi chú: ${c.note}`}
       </span>
       {c.revoke_suggested && (

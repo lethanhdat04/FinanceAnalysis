@@ -290,7 +290,10 @@ class InvestigationAgent:
                     known_ids |= seen_ids(text)
                 n_calls += 1
                 digest.append(f"[{n_calls}] {TOOL_LABELS[name]} {json.dumps(args, ensure_ascii=False)}: {text[:DIGEST_CHARS]}")
-                trace.append({'step': n_calls, 'tool': name, 'args': args})
+                trace.append({'step': n_calls, 'tool': name, 'label': TOOL_LABELS[name], 'args': args,
+                              'result_preview': text[:300],
+                              'error': result.get('error') if isinstance(result, dict) else None})
+                emit('step', trace[-1])
         while fixed_queries is None and n_calls < self.max_tool_calls:
             msg = call(messages=messages, tools=tools, tool_choice='auto', reasoning_effort='medium')
             calls = msg.tool_calls or []
@@ -357,7 +360,7 @@ class InvestigationAgent:
         report, revisions, warnings = None, 0, []
         emit('writing', None)
         for attempt in range(2):
-            report = None
+            previous, report = report, None
             for _ in range(3):
                 # đầu ra bị cắt / rỗng / không khớp schema -> yêu cầu viết ngắn hơn;
                 # request vượt giới hạn token (413) -> thu gọn bằng chứng rồi gửi lại (giữ các lượt tra cứu đã làm)
@@ -368,7 +371,9 @@ class InvestigationAgent:
                     report = json.loads(msg.content or '')
                     break
                 except RuntimeError:
-                    raise
+                    if previous is None:
+                        raise
+                    break                                # hết hạn mức ở lần sửa: giữ báo cáo trước
                 except Exception as ex:
                     too_large = '413' in str(ex) or 'too large' in str(ex).lower()
                     if not (too_large or 'json_validate_failed' in str(ex) or isinstance(ex, json.JSONDecodeError)):
@@ -379,6 +384,9 @@ class InvestigationAgent:
                     else:
                         messages.append({'role': 'user', 'content': 'Hồ sơ quá dài và bị cắt. Viết ngắn gọn hơn: tối đa 4 '
                                                                     'phát hiện, mỗi phát hiện 1-2 câu, tối đa 5 mã giao dịch.'})
+            if report is None and previous is not None:
+                report = previous                        # lần sửa hỏng: giữ báo cáo trước cùng cảnh báo của nó
+                break
             if report is None:
                 raise RuntimeError('Agent không lập được hồ sơ hợp lệ sau khi yêu cầu viết ngắn hơn')
             warnings = self.validate(report, case, list(chunks.values()), evidence_texts)

@@ -3,6 +3,7 @@ import json
 from types import SimpleNamespace as NS
 
 import pandas as pd
+import pytest
 
 from src.agent import InvestigationAgent
 from src.rag import PolicyRetriever, parse_policy
@@ -139,3 +140,28 @@ def test_same_merchant_lookup_lists_nearest_transactions_first():
     agent._current_txn = 't2'
     out = agent.tool('get_related_transactions', {'txn_id': 't2', 'kind': 'cung_cua_hang_30_ngay'}, {})
     assert [r['txn_id'] for r in out['giao_dich']] == ['t2', 't1', 't9']   # 0, 1 và 16 ngày so với t2
+
+
+FIXED = [('get_related_transactions', {'txn_id': 't2', 'kind': 'cung_ngay'}), ('get_cardholder_history', {'txn_id': 't2'})]
+
+
+def test_prefetched_queries_are_named_and_reported_step_by_step():
+    events = []
+    out = InvestigationAgent(FakeEngine(), RETRIEVER, client=fake_client(report(D05_QUOTE, ['t2'])), model='m').run(
+        't2', ['chuyen_phe_duyet'], on_event=lambda kind, data: events.append(kind), fixed_queries=FIXED)
+    assert events == ['plan', 'step', 'step', 'writing']
+    assert all(t['label'] and t['error'] is None for t in out['trace'])
+
+
+@pytest.mark.parametrize('failure', [['{"cut'] * 3, [RuntimeError('Hết hạn mức')]])
+def test_failed_revision_keeps_the_first_report_with_its_warnings(failure):
+    first = report('Câu này không có trong quy chế.', ['t2'])      # trích dẫn sai: phải sửa
+    run = InvestigationAgent(FakeEngine(), RETRIEVER, client=fake_client(first, *failure), model='m').run
+    out = run('t2', ['chuyen_phe_duyet'], fixed_queries=FIXED)
+    assert out['report']['summary'] == json.loads(first)['summary'] and out['warnings']
+
+
+def test_first_report_failure_is_still_an_error():
+    agent = InvestigationAgent(FakeEngine(), RETRIEVER, client=fake_client(*['{"cut'] * 3), model='m')
+    with pytest.raises(RuntimeError):
+        agent.run('t2', ['chuyen_phe_duyet'], fixed_queries=FIXED)

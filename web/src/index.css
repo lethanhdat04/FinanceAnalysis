@@ -233,17 +233,17 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 /* ---------------------------------------------------------------- ô nhập (lõm) */
 .filters { display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; align-items: end; margin-bottom: 1.25rem; }
-.filters label, .receipt-form label, .block { display: grid; gap: 0.35rem; font-size: 12px; font-weight: 600; color: var(--ink); }
-.filters input, .filters select, .receipt-form :is(input, select), .calib-act input, .block textarea, .ask textarea, .action-form select {
+.filters label, .receipt-form label, .block, .field { display: grid; gap: 0.35rem; font-size: 12px; font-weight: 600; color: var(--ink); }
+.filters input, .filters select, .receipt-form :is(input, select), .calib-act input, .block textarea, .ask textarea, .action-form select, .field :is(input, select, textarea) {
   min-height: 2.6rem; padding: 0.55rem 0.75rem; border: 1px solid var(--field-rim); border-radius: 11px;
   background: var(--recessed-face); box-shadow: var(--inset-shadow); color: var(--ink); font-size: var(--step--1); font-weight: 400;
   transition: border-color 0.16s, box-shadow 0.16s;
 }
-.filters select, .receipt-form select, .action-form select {
+.filters select, .receipt-form select, .action-form select, .field select {
   appearance: none; padding-right: 2rem; cursor: pointer;
   background: var(--icon-chevron) right 12px center / 14px no-repeat, var(--recessed-face);
 }
-:is(.filters, .receipt-form, .calib-act, .block, .ask, .action-form) :is(input, select, textarea):focus-visible {
+:is(.filters, .receipt-form, .calib-act, .block, .ask, .action-form, .field) :is(input, select, textarea):focus-visible {
   outline: 0; border-color: var(--focus); box-shadow: var(--inset-shadow), 0 0 0 3px var(--focus-glow);
 }
 ::placeholder { color: var(--muted); opacity: 1; }
@@ -512,6 +512,8 @@ kbd {
   display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; align-items: end; margin: 0.75rem 0 1rem;
   padding: 1rem 1.1rem; border: 1px solid transparent; border-radius: var(--r-lg); background: var(--raised); box-shadow: var(--card-shadow);
 }
+.receipt-form label { min-width: 0; max-width: 100%; }
+.receipt-form :is(input, select) { width: 100%; }
 .receipt-form input[type='file'] { padding: 0.45rem 0.6rem; }
 .receipt-form input[type='file']::file-selector-button {
   margin-right: 0.75rem; padding: 0.35rem 0.8rem; border: 0; border-radius: 9px; cursor: pointer;
@@ -529,6 +531,29 @@ kbd {
 .receipt .checks .khong_dat .mark { color: var(--danger-ink); }
 .receipt .checks .khong_xac_dinh .mark { color: var(--muted); }
 .receipt footer { font-size: var(--step--1); color: var(--muted); }
+
+/* ---------------------------------------------------------------- chọn cách điều tra, xác minh chứng từ */
+.strategy { display: grid; grid-template-columns: minmax(0, 20rem) minmax(0, 1fr); gap: 0.4rem 1.2rem; align-items: end; margin-bottom: 1.1rem; }
+.strategy .hint { margin: 0; max-width: 34rem; }
+.doc-title { margin: 1.6rem 0 0.3rem; }
+.doc-check { margin-top: 0.9rem; padding: 14px 16px; border: 1px solid var(--card-line); border-radius: var(--r); background: var(--card); }
+.doc-check header { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; }
+.doc-check > p { margin: 0.5rem 0; }
+.doc-check summary { cursor: pointer; font-weight: 550; }
+.doc-proof { display: grid; gap: 0.3rem; margin: 0.6rem 0; }
+.doc-proof > div { display: grid; grid-template-columns: 9rem 1fr; gap: 0.6rem; }
+.doc-proof dt { color: var(--muted); font-size: var(--step--1); }
+.doc-proof dd { margin: 0; overflow-wrap: anywhere; }
+.doc-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem 1rem; margin-top: 0.8rem; }
+.doc-form .wide { grid-column: 1 / -1; }
+.doc-form textarea { width: 100%; resize: vertical; line-height: 1.5; }
+.doc-form .check { display: flex; gap: 0.55rem; align-items: center; min-height: 1.8rem; }
+.doc-form .check input { width: 1.1rem; height: 1.1rem; flex: none; accent-color: var(--accent); }
+.doc-form button { justify-self: start; }
+@media (max-width: 46rem) {
+  .strategy, .doc-form { grid-template-columns: minmax(0, 1fr); }
+  .doc-proof > div { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
 .warn-text { color: var(--warning-ink); }
 
 /* ---------------------------------------------------------------- khung xương khi đang tải */
@@ -544,7 +569,7 @@ kbd {
 
 /* ---------------------------------------------------------------- màn hình hẹp */
 @media (max-width: 1100px) {
-  .case-grid { grid-template-columns: 1fr; }
+  .case-grid { grid-template-columns: minmax(0, 1fr); }
   .case-side { position: static; }
 }
 @media (max-width: 760px) {
@@ -570,7 +595,7 @@ kbd {
   .ledger td[data-label]::before { content: attr(data-label) ': '; color: var(--muted); font-size: var(--step--1); }
   .ask { flex-direction: column; align-items: stretch; bottom: 84px; }
   /* chữ trong ô nhập >= 16px để iOS không tự phóng to; chừa vùng an toàn cho thanh dock dưới đáy */
-  .filters input, .filters select, .receipt-form :is(input, select), .calib-act input, .block textarea, .ask textarea, .action-form select, .who select { font-size: 16px; }
+  .filters input, .filters select, .receipt-form :is(input, select), .calib-act input, .block textarea, .ask textarea, .action-form select, .field :is(input, select, textarea), .who select { font-size: 16px; }
   .shell { padding-bottom: calc(88px + env(safe-area-inset-bottom)); }
   .dock { bottom: calc(12px + env(safe-area-inset-bottom)); }
   .turn .q { max-width: 92%; }

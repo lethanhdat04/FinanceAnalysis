@@ -239,28 +239,26 @@ def number_sources(case: dict) -> list[str]:
     return srcs
 
 
-AMOUNT = re.compile(r'\$\s?(\d[\d,]*(?:\.\d+)?)|(\d[\d.,]*\d|\d)\s?(?:USD|đô la)\b', re.I)
+AMOUNT = re.compile(r'\$\s?(\d[\d.,]*\d|\d)|(\d[\d.,]*\d|\d)\s?(?:USD|đô la)\b', re.I)
 PCT = re.compile(r'(\d{1,4}(?:[.,]\d+)?)\s?%')
 
 
-def _money(us: str | None, other: str | None) -> float:
-    """'$18,220.59' (kiểu Mỹ) hoặc '18.220,59 USD' / '5.000 USD' / '$3.000' (kiểu Việt) -> số."""
-    if us:
-        if re.fullmatch(r'\d{1,3}(\.\d{3})+', us):          # '$3.000': dấu chấm phân cách hàng nghìn kiểu Việt
-            return round(float(us.replace('.', '')), 2)
-        return round(float(us.replace(',', '')), 2)
-    t = other
+def _money(t: str) -> float | None:
+    """'18,220.59' (kiểu Mỹ), '18.220,59' hay '5.000' (kiểu Việt) -> số; None nếu không phải số tiền (vd '12.03.2026')."""
     if ',' in t and '.' in t:
         t = t.replace('.', '').replace(',', '.') if t.rfind(',') > t.rfind('.') else t.replace(',', '')
     elif re.fullmatch(r'\d{1,3}([.,]\d{3})+', t):
         t = t.replace('.', '').replace(',', '')
     else:
         t = t.replace(',', '.')
-    return round(float(t), 2)
+    try:
+        return round(float(t), 2)
+    except ValueError:
+        return None
 
 
 def amounts_in(text: str) -> set[float]:
-    return {_money(us, other) for us, other in AMOUNT.findall(text or '')}
+    return {v for a, b in AMOUNT.findall(text or '') if (v := _money(a or b)) is not None}
 
 
 def pcts_in(text: str) -> set[float]:
@@ -320,7 +318,8 @@ def check_numbers(texts: list[str], case: dict, policy_texts=(), extra_texts=())
         m, r = json_numbers_in(s)
         nums |= m
         ratios |= r
-    known_amounts = nums | {a for s in strs for a in amounts_in(s)}
+    # AMOUNT không đọc dấu: khoản hoàn -315 được viết là $315 hoặc -$315
+    known_amounts = {abs(x) for x in nums} | {a for s in strs for a in amounts_in(s)}
     # tỷ lệ lưu dạng 1.38 hay 138 đều chấp nhận được viết là 138%
     known_pcts = {p for s in strs for p in pcts_in(s)} | {round(r * 100, 2) for r in ratios} | {round(r, 2) for r in ratios}
     rounded = {round(a) for a in known_amounts}
@@ -355,6 +354,32 @@ def check_number_pairs(texts: list[str], case: dict, policy_texts: list[str] = (
     return out
 
 
+def json_reply(resp) -> dict | None:
+    """Đối tượng JSON trong câu trả lời; None khi câu trả lời rỗng, bị cắt giữa chừng hoặc sai định dạng."""
+    try:
+        data = json.loads(resp.choices[0].message.content)
+    except (json.JSONDecodeError, TypeError, IndexError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def chat_json(client, **kw):
+    """Gọi mô hình với lược đồ JSON. Trả về (câu trả lời, dữ liệu); dữ liệu là None khi không đọc được."""
+    try:
+        resp = chat(client, **kw)
+    except RuntimeError:
+        raise
+    except Exception as e:                               # Groq báo lỗi 400 khi mô hình sinh JSON hỏng
+        if 'json_validate_failed' not in str(e):
+            raise
+        return None, None
+    return resp, json_reply(resp)
+
+
+SHORTER = 'Câu trả lời trước bị cắt hoặc sai định dạng. Viết ngắn hơn và trả về đủ các trường theo lược đồ.'
+BAD_REPORT = 'Mô hình không trả về hồ sơ hợp lệ sau hai lần gọi. Hãy chạy lại hoặc chọn cách điều tra khác.'
+
+
 def _case_prompt(case: dict, chunks) -> str:
     articles = '\n\n'.join(f'[{c.id}] {c.title}\n{c.text}' for c in chunks)
     return f'HỒ SƠ GIAO DỊCH (JSON):\n{json.dumps(llm_view(case), ensure_ascii=False, default=str)}\n\nĐIỀU QUY CHẾ:\n{articles}'
@@ -365,12 +390,15 @@ def explain_case(case: dict, chunks, client=None, model: str = MODEL_EXPLAIN, re
     schema = explanation_schema([c.id for c in chunks], [h['rule_id'] for h in case.get('rule_hits', [])])
     messages = [{'role': 'system', 'content': SYSTEM_EXPLAIN}, {'role': 'user', 'content': _case_prompt(case, chunks)}]
     t0, last_err = time.time(), None
+    spent = {'prompt_tokens': 0, 'completion_tokens': 0}       # tính cả những lượt trả về JSON hỏng
     for _ in range(3):                                   # thử lại nếu JSON hỏng / không khớp schema
         try:
             resp = chat(
                 client, model=model, messages=messages, temperature=0.2, reasoning_effort=reasoning_effort,
                 response_format={'type': 'json_schema', 'json_schema': {'name': 'case_explanation', 'strict': True, 'schema': schema}},
             )
+            for k in spent:
+                spent[k] += getattr(getattr(resp, 'usage', None), k, 0) or 0
             result = json.loads(resp.choices[0].message.content)
             break
         except (json.JSONDecodeError, TypeError) as e:
@@ -393,8 +421,7 @@ def explain_case(case: dict, chunks, client=None, model: str = MODEL_EXPLAIN, re
         'retrieved': [c.id for c in chunks],
         'model': getattr(resp, 'model', None) or model,      # model thực sự trả lời (Claude hoặc Groq dự phòng)
         'latency_s': round(time.time() - t0, 2),
-        'usage': {'prompt_tokens': getattr(usage, 'prompt_tokens', None),
-                  'completion_tokens': getattr(usage, 'completion_tokens', None),
+        'usage': {**spent,
                   'api_time_s': getattr(usage, 'total_time', None)},     # thời gian xử lý của Groq, không gồm thời gian chờ
     }
 

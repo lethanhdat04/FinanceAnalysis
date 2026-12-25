@@ -112,7 +112,7 @@ class InvestigationJobs:
 
     def start(self, services_, case_id: str, txn_ids: list[str], allowed: list[str], labels: dict, user: str,
               level: str | None = None, calibrations: list[str] = (),
-              strategy: str = 'agent') -> tuple[str, bool]:
+              strategy: str = 'fixed') -> tuple[str, bool]:
         """Trả về (job_id, có phải job mới). Mỗi hồ sơ chỉ có một job đang chạy; giữ tối đa MAX_FINISHED job đã xong.
         txn_ids: mọi giao dịch của hồ sơ; level: mức hồ sơ đã tính hiệu chỉnh (xem CaseEngine.case_for)."""
         from src.agent import InvestigationAgent

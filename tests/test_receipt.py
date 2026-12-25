@@ -160,3 +160,24 @@ def test_missing_match_field(field):
 @pytest.mark.parametrize('currency,expected', [('VND','can_xem'),('$','thieu_thong_tin'),('US$','khop')])
 def test_receipt_currency(currency, expected):
     assert assess(receipt(don_vi_tien=currency), TXN)['ket_luan'] == expected
+
+
+@pytest.mark.parametrize('amount, ok', [(216.00, True), (216.01, True), (216.02, False), (214.50, False), (217.90, False)])
+def test_receipt_total_must_equal_the_card_amount(amount, ok):
+    """Lệch dưới 1% vẫn là lệch: 216,00 so với 214,50 không được báo khớp."""
+    total = {c['ma']: c for c in assess(receipt(), {**TXN, 'amount': amount})['kiem_tra']}['so_tien']
+    assert (total['trang_thai'] == 'dat') is ok
+
+
+def test_reused_receipt_is_flagged():
+    from src.receipt import reuse_check
+    f = receipt(so_hoa_don='INV-00 123')
+    old = {'txn_id': 'khac', 'sha256': 'a', 'fields': receipt(so_hoa_don='inv00123')}
+    check = lambda sha, tid='t1', **kw: reuse_check(f, sha, tid, [{**old, **kw}])['trang_thai']  # noqa: E731
+    assert check('a') == 'khong_dat'                                        # cùng tệp ảnh
+    assert check('b') == 'khong_dat'                                        # ảnh chụp lại, cùng số hóa đơn
+    assert check('b', fields=receipt(so_hoa_don='999')) == 'dat'
+    assert check('b', fields=receipt(so_hoa_don='INV00123', nguoi_ban='OFFICE DEPOT')) == 'dat'   # người bán khác
+    assert check('a', tid='khac') == 'dat'                                  # nộp lại cho đúng giao dịch
+    assert reuse_check(receipt(so_hoa_don=''), 'b', 't1', [{**old, 'fields': receipt(so_hoa_don='')}])['trang_thai'] == 'dat'
+    assert assess(f, TXN, extra=[reuse_check(f, 'a', 't1', [old])])['ket_luan'] == 'can_xem'

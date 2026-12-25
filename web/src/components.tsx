@@ -71,12 +71,15 @@ export function RuleCodes({ codes, names }: { codes: string[]; names?: Record<st
 }
 
 export function ErrorNote({ error }: { error: unknown }) {
-  const msg = error instanceof ApiError || error instanceof Error ? error.message : 'Không kết nối được tới máy chủ'
+  const offline = error instanceof TypeError || !(error instanceof Error)       // fetch ném TypeError khi mất mạng
+  const msg = offline ? 'Không kết nối được tới máy chủ' : error.message
   const hint =
     error instanceof ApiError && error.status === 503
-      ? 'Máy chủ đang nạp mô hình hoặc dịch vụ LLM tạm thời quá tải. Thử lại sau ít giây.'
-      : error instanceof TypeError
-        ? 'Kiểm tra backend đã chạy: .venv\\Scripts\\python -m uvicorn app.main:app --port 8000'
+      ? msg.startsWith('Hệ thống đang nạp')
+        ? 'Thử lại sau ít giây.'
+        : 'Dịch vụ AI chưa dùng được. Bạn vẫn xem được các kết quả đã lưu.'
+      : offline
+        ? 'Kiểm tra kết nối mạng rồi tải lại trang.'
         : null
   return (
     <div className="error" role="alert">

@@ -8,8 +8,9 @@ R01 cảnh báo khoản chi lớn có mô tả chung chung, và yêu cầu bổ 
 2. Kiểm tra bằng code (giống nguyên tắc chung của hệ thống: code quyết định, AI diễn giải):
    - số học nội bộ: tổng các dòng hàng, tạm tính + thuế, số lượng x đơn giá phải khớp tổng tiền;
    - đối chiếu giao dịch: tổng tiền, ngày, tên người bán so với giao dịch thẻ;
+   - dùng lại: cùng tệp ảnh hoặc cùng số hóa đơn đã nộp cho giao dịch khác;
    - mô tả mặt hàng: có ít nhất một dòng hàng mô tả cụ thể thì R01 (mô tả chung chung) được làm rõ.
-   Kết luận: 'khop' (mọi kiểm tra đạt), 'can_xem' (có kiểm tra không đạt), 'thieu_thong_tin' (không đủ để kiểm tra).
+   Kết luận: 'khop' (không có kiểm tra nào không đạt, và đủ mô tả, tổng tiền, ngày, người bán, đơn vị tiền), 'can_xem' (có kiểm tra không đạt), 'thieu_thong_tin' (không đủ để kiểm tra).
 
 Chứng từ có số học không khớp hoặc có dấu hiệu chỉnh sửa là chứng từ CẦN XEM, không phải kết luận gian lận.
 """
@@ -47,7 +48,8 @@ RECEIPT_SCHEMA = {
 }
 
 GENERIC = re.compile(r'^(GENERAL PURCHASE|ORDER SUMMARY ITEM|MISC|MISCELLANEOUS|ITEM|SERVICE|HÀNG HÓA|DỊCH VỤ)?$', re.I)
-AMOUNT_TOL = 0.01          # sai lệch tương đối cho phép khi so số tiền (1%)
+AMOUNT_TOL = 0.01          # sai lệch tương đối cho phép trong số học của chứng từ (làm tròn dòng hàng, đọc ảnh lệch)
+TXN_AMOUNT_TOL = 0.011     # tổng tiền chứng từ so với giao dịch thẻ: phải bằng nhau, chỉ cho lệch 1 xu do làm tròn
 DATE_TOL_DAYS = 3          # ngày trên chứng từ được lệch tối đa 3 ngày so với ngày giao dịch (ghi sổ, đổi múi giờ)
 SELLER_MIN_SIM = 0.5
 
@@ -291,7 +293,7 @@ def transaction_checks(f: dict, txn: dict) -> list[dict]:
     if total is None:
         out.append(_check('so_tien', 'Tổng tiền khớp giao dịch', 'khong_xac_dinh', 'Không đọc được tổng tiền'))
     else:
-        ok = _close(total, float(txn['amount']))
+        ok = abs(total - float(txn['amount'])) <= TXN_AMOUNT_TOL
         out.append(_check('so_tien', 'Tổng tiền khớp giao dịch', 'dat' if ok else 'khong_dat',
                           f'Chứng từ {total:,.2f}; giao dịch {float(txn["amount"]):,.2f}'))
     tx = txn['tx_date'] if isinstance(txn['tx_date'], date) else datetime.fromisoformat(str(txn['tx_date'])[:10]).date()
@@ -311,6 +313,31 @@ def transaction_checks(f: dict, txn: dict) -> list[dict]:
     return out
 
 
+def invoice_number(f: dict) -> str:
+    """Số hóa đơn đã chuẩn hóa để so sánh: 'INV-00 123' và 'inv00123' là một. Quá ngắn thì coi như không có."""
+    key = re.sub(r'[^A-Z0-9]', '', str(f.get('so_hoa_don') or '').upper())
+    return key if len(key) >= 3 and any(c.isdigit() for c in key) else ''
+
+
+def reuse_check(f: dict, sha256: str, txn_id: str, earlier: list[dict]) -> dict:
+    """Chứng từ đã nộp cho giao dịch khác hay chưa: cùng tệp ảnh, hoặc cùng số hóa đơn của cùng người bán.
+    earlier: các chứng từ đã nộp trước đó, mỗi phần tử có 'txn_id', 'sha256', 'fields'."""
+    name, number, seen = 'Chứng từ chưa dùng cho giao dịch khác', invoice_number(f), {}
+    for old in earlier:
+        if old.get('txn_id') in (None, txn_id):              # nộp lại cho đúng giao dịch này là bình thường
+            continue
+        g = old.get('fields') or {}
+        if sha256 and old.get('sha256') == sha256:
+            seen[old['txn_id']] = 'cùng tệp ảnh'
+        elif number and invoice_number(g) == number \
+                and seller_similarity(f.get('nguoi_ban', ''), g.get('nguoi_ban', '')) >= SELLER_MIN_SIM:
+            seen.setdefault(old['txn_id'], f'cùng số hóa đơn {f["so_hoa_don"]}')
+    if seen:
+        return _check('dung_lai', name, 'khong_dat', 'Đã nộp cho giao dịch '
+                      + '; '.join(f'{t} ({why})' for t, why in sorted(seen.items())[:3]))
+    return _check('dung_lai', name, 'dat', 'Không trùng tệp ảnh' + (' hay số hóa đơn' if number else '; chứng từ không có số hóa đơn để so'))
+
+
 def item_check(f: dict) -> dict:
     lines = [x for x in f.get('dong_hang', []) if str(x.get('mo_ta') or '').strip()]
     if not lines:
@@ -320,13 +347,15 @@ def item_check(f: dict) -> dict:
                   f'{len(specific)} dòng hàng có mô tả cụ thể' + (f', ví dụ: {specific[0][:50]}' if specific else ''))
 
 
-def assess(fields: dict, txn: dict | None = None) -> dict:
+def assess(fields: dict, txn: dict | None = None, extra: list[dict] = ()) -> dict:
     """Kết luận kiểm tra chứng từ (code quyết định). txn = None khi chỉ kiểm tra bản thân chứng từ.
     'can_xem' khi có kiểm tra không đạt; 'khop' chỉ khi mô tả mặt hàng cụ thể và (nếu có giao dịch) tổng tiền, ngày, người bán và đơn vị tiền đọc được và
-    khớp giao dịch; còn lại là 'thieu_thong_tin' (vd không đọc được tổng tiền hoặc dòng hàng)."""
+    khớp giao dịch; còn lại là 'thieu_thong_tin' (vd không đọc được tổng tiền hoặc dòng hàng).
+    extra: kiểm tra bổ sung cần dữ liệu ngoài chứng từ (vd reuse_check)."""
     checks = arithmetic_checks(fields) + [item_check(fields)]
     if txn is not None:
         checks += transaction_checks(fields, txn)
+    checks += list(extra)
     status = {c['ma']: c['trang_thai'] for c in checks}
     if fields.get('doc_duoc') == 'khong':
         verdict = 'thieu_thong_tin'

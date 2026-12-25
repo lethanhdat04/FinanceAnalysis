@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { api, caseUrl, fmtDate } from '../api'
+import { api, caseUrl, fmtTime } from '../api'
 import { ErrorNote, Icon } from '../components'
 
 const SOURCE = { tro_ly: 'Trợ lý', nguoi_dung: 'Người dùng', agent: 'Agent điều tra' } as Record<string, string>
@@ -53,7 +53,7 @@ export default function Reviews() {
                   {r.created_by}
                   <span className="sub">
                     {SOURCE[r.source] ?? r.source}
-                    {r.created_at && `, ${fmtDate(r.created_at)}`}
+                    {r.created_at && `, ${fmtTime(r.created_at)}`}
                   </span>
                 </td>
                 <td>{r.status}</td>

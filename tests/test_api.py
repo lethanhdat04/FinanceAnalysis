@@ -49,6 +49,19 @@ def test_list_orders_high_alerts_first_and_filters(client):
     assert client.get('/api/cases', params={'q': 'T|t2'}).json()['items'][0]['id'] == 'T|t2'
 
 
+def test_search_finds_a_transaction_inside_a_burst_case(client):
+    s = next(app.dependency_overrides[get_session]())
+    s.add(Case(id='B|01000|X|Y|2026-06-04', kind='cum_mua_don', cardholder_id='A|X|Y', agency='OSU', tx_date=date(2026, 6, 4),
+               month='2026-06', n_txn=1, total_amount=20, level='Cần review', rules='', has_anomaly=True, title='Mua dồn'))
+    s.add(Transaction(txn_id='202606-000123', month='2026-06', tx_date=date(2026, 6, 4), post_date=date(2026, 6, 4),
+                      agency_id='01000', agency='OSU', cardholder_id='A|X|Y', merchant='SHOP', merchant_norm='SHOP',
+                      item_desc='Bút', amount=20, mcc_desc='MISC', expense_group='OFFICE_PRINT', rule_level='Bình thường',
+                      final_level='Bình thường', case_id='B|01000|X|Y|2026-06-04'))
+    s.commit()
+    r = client.get('/api/cases', params={'q': '202606-000123'}).json()
+    assert [x['id'] for x in r['items']] == ['B|01000|X|Y|2026-06-04']
+
+
 def test_detail_contains_transactions_rule_hits_and_actions(client):
     d = client.get('/api/cases/T|t1/detail', params={'role': 'ke_toan'}).json()
     assert d['transactions'][0]['rule_hits'][0]['rule_id'] == 'R02'
@@ -173,3 +186,25 @@ def test_receipt_upload_failure_removes_file_and_is_logged(client, monkeypatch, 
     assert not list(tmp_path.rglob('*.png'))                          # không để lại tệp mồ côi
     d = client.get('/api/cases/T|t1/detail').json()
     assert not any(e['kind'] == 'chung_tu' for e in d['explanations'])
+
+
+def test_same_receipt_for_two_transactions_needs_review(client, monkeypatch, tmp_path):
+    import base64
+
+    import app.main as main
+    import src.receipt as receipt
+    monkeypatch.setattr(main, 'RECEIPT_DIR', tmp_path)
+    fields = {'nguoi_ban': 'SHOP', 'so_hoa_don': 'HD-0001', 'ngay': '02/06/2026', 'don_vi_tien': 'USD',
+              'dong_hang': [{'mo_ta': 'SERVER RACK 42U', 'so_luong': '1', 'don_gia': '9,000.00', 'thanh_tien': '9,000.00'}],
+              'tong_tien': '9,000.00', 'dau_hieu_chinh_sua': [], 'doc_duoc': 'ro'}
+    monkeypatch.setattr(receipt, 'extract_receipt', lambda data, media_type: {
+        'fields': fields, 'model': 'claude-test', 'latency_s': 0.1, 'usage': {}})
+    body = {'user': 'kt1', 'filename': 'hd.png', 'media_type': 'image/png',
+            'data_base64': base64.b64encode(png_bytes()).decode()}
+    send = lambda t: client.post(f'/api/cases/T|{t}/receipts', json={**body, 'txn_id': t}).json()  # noqa: E731
+    assert send('t1')['ket_luan'] == 'khop'
+    assert send('t1')['ket_luan'] == 'khop'                                # nộp lại cho cùng giao dịch
+    again = send('t2')
+    assert again['ket_luan'] == 'can_xem'
+    reuse = next(c for c in again['kiem_tra'] if c['ma'] == 'dung_lai')
+    assert reuse['trang_thai'] == 'khong_dat' and 't1' in reuse['chi_tiet']

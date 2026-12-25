@@ -224,3 +224,24 @@ def test_old_turns_are_dropped_to_keep_requests_small(tmp_path):
     sizes = [sum(len(m.get('content') or '') for m in msgs[1:]) for msgs in sent_messages]
     assert max(sizes) <= A.HISTORY_CHARS and sent_messages[-1][0]['role'] == 'system'
     assert sent_messages[-1][-1]['content'] == 'Câu hỏi 3'
+
+
+def test_refund_may_be_written_without_its_minus_sign():
+    from src.llm import check_numbers
+    refund = ['{"so_tien": -315.0}']
+    assert check_numbers(['Đã hoàn $315.00, ghi sổ là -$315.00.'], {'amount': 700.0}, extra_texts=refund) == []
+    assert check_numbers(['Đã hoàn $316.00.'], {'amount': 700.0}, extra_texts=refund)
+
+
+def test_amounts_in_both_number_styles_and_malformed_text():
+    from src.llm import amounts_in
+    assert amounts_in('$18,220.59; $18.220,59; 18.220,59 USD') == {18220.59}
+    assert amounts_in('$3.000, rồi $1,234,567. Phí $5') == {3000.0, 1234567.0, 5.0}
+    assert amounts_in('ngày 12.03.2026 USD') == set()              # không phải số tiền, không được làm hỏng cả phiên
+
+
+def test_explanation_counts_tokens_of_failed_attempts():
+    chunks = PolicyRetriever(parse_policy(), embed_model=None).required_for(['R04'], [], [])
+    good = json.dumps({'summary': 'Ổn', 'reasons': [], 'citations': [], 'missing_info': [], 'suggested_actions': []})
+    out = explain_case(CASE, chunks, client=fake_client(NS(content='{"cut', tool_calls=None), NS(content=good, tool_calls=None)))
+    assert out['usage']['prompt_tokens'] == 20 and out['usage']['completion_tokens'] == 10

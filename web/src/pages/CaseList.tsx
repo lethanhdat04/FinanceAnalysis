@@ -39,7 +39,7 @@ export default function CaseList() {
       <header className="page-head">
         <h1>Hồ sơ cần xem</h1>
         <p className="lede">
-          Giao dịch bị quy tắc hoặc mô hình bất thường đưa vào diện kiểm tra. Mỗi cụm mua dồn trong ngày của một người chi là
+          Giao dịch bị quy tắc hoặc mô hình bất thường đưa vào diện kiểm tra, hoặc ghi sổ chậm hơn 30 ngày. Mỗi cụm mua dồn trong ngày của một người chi là
           một hồ sơ.
         </p>
       </header>

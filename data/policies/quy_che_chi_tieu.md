@@ -41,8 +41,8 @@
 
 ### Điều 6. Thẩm quyền phê duyệt
 <!-- id: D06 | rules: R02,R05 | groups: | signals: -->
-1. Kế toán được quyết định chấp nhận các khoản chi không có dấu hiệu vi phạm hoặc chỉ có ghi chú mức Thấp.
-2. Khoản chi có vi phạm mức Cao, khoản chi vượt ngân sách, khoản chi vượt hạn mức phải được thủ trưởng đơn vị (quản lý) phê duyệt.
+1. Kế toán được quyết định chấp nhận các khoản chi không có dấu hiệu vi phạm, chỉ có ghi chú mức Thấp, hoặc có dấu hiệu mức Trung bình đã được làm rõ bằng chứng từ hay giải trình.
+2. Khoản chi có vi phạm mức Cao, gồm cả khoản chi vượt hạn mức và khoản chi làm lũy kế vượt ngân sách tháng, phải được thủ trưởng đơn vị (quản lý) phê duyệt.
 3. Người phê duyệt không được tự phê duyệt khoản chi của chính mình.
 
 ## Chương III. Chứng từ và ghi nhận

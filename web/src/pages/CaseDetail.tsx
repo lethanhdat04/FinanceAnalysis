@@ -1,12 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { api, fmtDate, money, type CaseDetail as Detail, type Explanation, type Meta, type ReceiptResult, type RuleHit } from '../api'
+import { api, fmtDate, fmtMonth, fmtTime, money, type CaseDetail as Detail, type Explanation, type Meta, type ReceiptResult, type RuleHit } from '../api'
 import { ErrorNote, LevelTag, PolicyNotes, RuleCodes, Section, Skeleton, StatusText } from '../components'
 import { useUser } from '../user'
 import AgentPanel from './AgentPanel'
 
 const SEVERITY_RANK = { Cao: 0, 'Trung bình': 1, Thấp: 2 } as const
+const CLOSED = ['Chấp nhận', 'Đã duyệt', 'Từ chối']
 const SOURCE_LABEL = { rule: 'Quy tắc', mo_hinh: 'Mô hình', phan_loai: 'Phân loại', quy_che: 'Quy chế' } as const
 
 export default function CaseDetail() {
@@ -18,7 +19,9 @@ export default function CaseDetail() {
   // ?tab=agent | receipt | txn mở thẳng một thẻ (dùng cho liên kết gửi người khác)
   const [tab, setTab] = useState<TabId>(TABS.some((t) => t.id === params.get('tab')) ? (params.get('tab') as TabId) : 'ai')
 
-  if (detail.error) return <ErrorNote error={detail.error} />
+  // tải lại ngầm bị lỗi thì giữ dữ liệu đang có, không thay cả trang bằng ô lỗi
+  const error = (!detail.data && detail.error) || (!meta.data && meta.error)
+  if (error) return <ErrorNote error={error} />
   if (!detail.data || !meta.data) return <Skeleton lines={10} label="Đang tải hồ sơ" />
   const d = detail.data
   const c = d.case
@@ -197,6 +200,12 @@ function Findings({ d, meta }: { d: Detail; meta: Meta }) {
           </ul>
         </div>
       )}
+      {d.document_checks?.filter((x) => x.late).map((x) => (
+        <div key={x.txn_id} className="signal">
+          <span className="finding-code">Ghi sổ chậm hơn 30 ngày (Điều 9)</span>
+          <p>Giao dịch {x.txn_id} mua ngày {fmtDate(x.date)}, ghi sổ ngày {fmtDate(x.posted)}.</p>
+        </div>
+      ))}
       {d.calibrations.length > 0 && (
         <div className="signal signal-lowered">
           <span className="finding-code">Đã hạ mức theo hiệu chỉnh quản lý đã duyệt</span>
@@ -378,7 +387,7 @@ function ActionPanel({ d, meta }: { d: Detail; meta: Meta }) {
   return (
     <section className="panel">
       <h2>Xử lý hồ sơ</h2>
-      {d.document_checks?.some((x) => !x.verification) && (
+      {!CLOSED.includes(d.case.status) && d.document_checks?.some((x) => !x.verification) && (
         <p className="over">Kế toán cần xác minh từng khoản trong thẻ Chứng từ trước khi chấp nhận hoặc phê duyệt.</p>
       )}
       {d.allowed_actions.length === 0 && (
@@ -462,7 +471,7 @@ function History({ d, meta }: { d: Detail; meta: Meta }) {
           <li key={i}>
             <strong>{x.action === 'phan_hoi_mo_phong' ? 'Phản hồi mô phỏng' : (meta.actions[x.action]?.label ?? x.action)}</strong>
             <span className="sub">
-              {x.user}, {new Date(x.created_at).toLocaleString('vi-VN')}
+              {x.user}, {fmtTime(x.created_at)}
             </span>
             {x.from !== x.to && (
               <span className="sub">
@@ -539,10 +548,9 @@ function Receipts({ d }: { d: Detail }) {
   const tooBig = file !== null && file.size > MAX_RECEIPT_MB * 1024 * 1024
   return (
     <Section title="Chứng từ">
-      {d.document_checks?.map((x) => <ConfirmDocument key={x.txn_id + user.id} d={d} check={x} receipts={done} />)}
       <p className="muted">
         Nộp ảnh hóa đơn cho một giao dịch: AI chỉ chép thông tin trên ảnh, hệ thống tự đối chiếu số tiền, ngày, người bán,
-        phép cộng các dòng hàng và mô tả mặt hàng (làm rõ R01).
+        phép cộng các dòng hàng, mô tả mặt hàng và kiểm tra hóa đơn đã dùng cho giao dịch khác hay chưa.
       </p>
       <div className="receipt-form">
         {d.transactions.length > 1 && (
@@ -611,6 +619,13 @@ function Receipts({ d }: { d: Detail }) {
           </footer>
         </article>
       ))}
+      {Boolean(d.document_checks?.length) && (
+        <>
+          <h3 className="doc-title">Xác minh của kế toán</h3>
+          <p className="muted">{CLOSED.includes(d.case.status) ? 'Hồ sơ đã kết thúc, không cần xác minh thêm.' : 'Các giao dịch dưới đây phải có chứng từ được kế toán xác minh trước khi chấp nhận hoặc phê duyệt hồ sơ.'}</p>
+          {d.document_checks?.map((x) => <ConfirmDocument key={x.txn_id + user.id} d={d} check={x} receipts={done} />)}
+        </>
+      )}
     </Section>
   )
 }
@@ -634,46 +649,98 @@ function ConfirmDocument({ d, check, receipts }: {
     }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['case', d.case.id] }),
   })
+  const editable = user.role === 'ke_toan' && !CLOSED.includes(d.case.status)
+  const matched = receipts.filter((r) => r.txn_id === check.txn_id && r.id && r.ket_luan === 'khop')
+  const why = [check.r01 && 'mô tả chung chung (Điều 7)', check.late && 'ghi sổ chậm hơn 30 ngày (Điều 9)'].filter(Boolean).join(' và ')
   return (
-    <fieldset>
-      <legend>{check.txn_id} · {check.r01 && 'Điều 7 '}{check.late && 'Điều 9'}</legend>
-      <p>Mua ngày {fmtDate(check.date)} · Ghi sổ ngày {fmtDate(check.posted)}</p>
-      {v && <p><strong>Đã xác minh</strong> · {v.user} · {new Date(v.at).toLocaleString('vi-VN')} · {v.reference}
-        {v.period && ' · Kỳ ' + v.period}{v.approver && ' · Người xác nhận ' + v.approver}<br />{v.note}</p>}
-      {user.role === 'ke_toan' && !['Chấp nhận','Đã duyệt','Từ chối'].includes(d.case.status) && (
+    <section className="doc-check" aria-label={`Xác minh chứng từ giao dịch ${check.txn_id}`}>
+      <header>
+        <span className={`tag ${v ? 'tag-ok' : 'tag-review'}`}>{v ? 'Đã xác minh' : 'Chưa xác minh'}</span>
+        <strong>Giao dịch {check.txn_id}</strong>
+      </header>
+      <p className="muted">
+        Cần chứng từ vì {why}. Mua ngày {fmtDate(check.date)}, ghi sổ ngày {fmtDate(check.posted)}.
+      </p>
+      {v && (
+        <dl className="doc-proof">
+          <div><dt>Người xác minh</dt><dd>{v.user}, {fmtTime(v.at)}</dd></div>
+          <div><dt>Số chứng từ</dt><dd>{v.reference}</dd></div>
+          {v.period && <div><dt>Kỳ hạch toán</dt><dd>{fmtMonth(v.period)}</dd></div>}
+          {v.approver && <div><dt>Người xác nhận</dt><dd>{v.approver}</dd></div>}
+          <div><dt>Kết quả đối chiếu</dt><dd>{v.note}</dd></div>
+        </dl>
+      )}
+      {editable && (
         <details open={!v}>
-          <summary>{v ? 'Cập nhật căn cứ' : 'Xác minh chứng từ'}</summary>
-          <form className="action-form" onSubmit={(e) => {
-            e.preventDefault()
-            mut.mutate(new FormData(e.currentTarget))
-          }}>
-            <label>Loại căn cứ
+          <summary>{v ? 'Cập nhật xác minh' : 'Ghi kết quả xác minh'}</summary>
+          <form
+            className="doc-form"
+            onSubmit={(e) => {
+              e.preventDefault()
+              mut.mutate(new FormData(e.currentTarget))
+            }}
+          >
+            <label className="field">
+              Loại chứng từ
               <select value={kind} onChange={(e) => setKind(e.target.value)}>
                 <option value="hoa_don">Hóa đơn chi tiết</option>
                 {!check.late && <option value="bang_ke">Bản kê mặt hàng</option>}
                 {!check.late && <option value="giai_trinh">Giải trình mất hóa đơn có xác nhận</option>}
               </select>
             </label>
-            {kind === 'hoa_don' && <label>Nguồn
-              <select name="receipt_id">
-                <option value="">Hồ sơ lưu ngoài hệ thống</option>
-                {receipts.filter((r) => r.txn_id === check.txn_id && r.id && r.ket_luan === 'khop').map((r) =>
-                  <option key={r.id} value={r.id}>{r.filename}</option>)}
-              </select>
-            </label>}
-            <label>Số chứng từ hoặc mã lưu trữ <input name="reference" required maxLength={180} /></label>
-            {kind === 'giai_trinh' && <label>Thủ trưởng đã xác nhận <input name="approver" required maxLength={150} /></label>}
-            {check.late && <>
-              <label>Kỳ hạch toán <input name="period" type="month" required /></label>
-              <label><input type="checkbox" name="original" required /> Đã đối chiếu ngày phát sinh với hóa đơn gốc</label>
-            </>}
-            <label>Kết quả đối chiếu <textarea name="note" required maxLength={2000} /></label>
-            <label><input name="confirmed" type="checkbox" required /> Tôi đã kiểm tra căn cứ của giao dịch này</label>
-            <button type="submit" className="btn-primary" disabled={mut.isPending}>Lưu xác minh</button>
-            {mut.error && <ErrorNote error={mut.error} />}
+            {kind === 'hoa_don' && (
+              <label className="field">
+                Nơi lưu
+                <select name="receipt_id">
+                  <option value="">Hồ sơ giấy hoặc nơi khác</option>
+                  {matched.map((r) => <option key={r.id} value={r.id}>Ảnh đã nộp: {r.filename}</option>)}
+                </select>
+              </label>
+            )}
+            <label className="field">
+              Số chứng từ hoặc mã lưu trữ
+              <input name="reference" required maxLength={180} />
+            </label>
+            {kind === 'giai_trinh' && (
+              <label className="field">
+                Thủ trưởng đã xác nhận
+                <input name="approver" required maxLength={150} />
+              </label>
+            )}
+            {check.late && (
+              <label className="field">
+                Kỳ hạch toán
+                <input
+                  name="period"
+                  type="month"
+                  required
+                  placeholder="2026-08"
+                  pattern="[0-9]{4}-(0[1-9]|1[0-2])"
+                  title="Nhập theo dạng năm-tháng, ví dụ 2026-08"
+                />
+              </label>
+            )}
+            <label className="field wide">
+              Kết quả đối chiếu
+              <textarea name="note" rows={3} required maxLength={2000} />
+            </label>
+            {check.late && (
+              <label className="check wide">
+                <input type="checkbox" name="original" required />
+                Đã đối chiếu ngày phát sinh với hóa đơn gốc
+              </label>
+            )}
+            <label className="check wide">
+              <input name="confirmed" type="checkbox" required />
+              Tôi đã kiểm tra chứng từ của giao dịch này
+            </label>
+            {mut.error && <div className="wide"><ErrorNote error={mut.error} /></div>}
+            <button type="submit" className="btn-primary" disabled={mut.isPending}>
+              {mut.isPending ? 'Đang lưu…' : 'Lưu xác minh'}
+            </button>
           </form>
         </details>
       )}
-    </fieldset>
+    </section>
   )
 }

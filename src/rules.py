@@ -105,7 +105,7 @@ def r04_split(df, cfg):
                                                | ((grp['tx_date'] == r['tx_date']) & (grp['txn_id'] <= r['txn_id'])))]
         others = win[win['txn_id'] != r['txn_id']]['txn_id']
         msgs.append(f'{len(win)} giao dịch cùng người chi tại cùng cửa hàng trong {c["window_days"]} ngày, '
-                    f'mỗi khoản dưới hạn mức nhưng tổng {money(win["amount"].sum())} vượt hạn mức {money(c["limit"])}.')
+                    f'mỗi khoản dưới hạn mức nhưng tổng {money(win["amount"].sum())} đạt hoặc vượt hạn mức {money(c["limit"])}.')
         related.append(','.join(others))
     return _hits(flagged, 'R04', c['severity'], pd.Series(msgs, index=flagged.index),
                  related=pd.Series(related, index=flagged.index))
@@ -131,7 +131,7 @@ def r05_budget(df, cfg, budgets: pd.DataFrame | None):
     for mask, sev, text in [
         (cross_warn, c['severity_warn'], 'Lũy kế chi {cum} đạt {pct:.0%} ngân sách tháng {budget} của nhóm chi phí này.'),
         (cross_over, c['severity_over'], 'Giao dịch làm lũy kế chi {cum} vượt ngân sách tháng {budget} ({pct:.0%}).'),
-        (after, c['severity_after'], 'Phát sinh thêm khi nhóm chi phí đã vượt ngân sách tháng {budget} (lũy kế {cum}, {pct:.0%}).'),
+        (after, c['severity_after'], 'Phát sinh thêm khi nhóm chi phí đã từng vượt ngân sách tháng {budget} (lũy kế {cum}, {pct:.0%}).'),
     ]:
         rows = d[mask]
         msg = pd.Series([text.format(cum=money(x), budget=money(y), pct=x / y)

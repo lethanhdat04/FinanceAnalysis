@@ -114,7 +114,9 @@ def list_cases(level: str | None = None, status: str | None = None, kind: str | 
     if q:
         like = f'%{q}%'
         stmt = stmt.where(or_(Case.title.ilike(like), Case.cardholder_id.ilike(like), Case.agency.ilike(like),
-                              Case.id.ilike(like)))
+                              Case.id.ilike(like),
+                              # mã giao dịch nằm trong cụm mua dồn không có trong mã hồ sơ
+                              Case.id.in_(select(Transaction.case_id).where(Transaction.txn_id.ilike(like)))))
     total = s.execute(select(func.count()).select_from(stmt.subquery())).scalar()
     level_rank = case_expr((Case.level == 'Cảnh báo cao', 0), (Case.level == 'Cần review', 1), else_=2)  # không sắp theo chữ
     rows = s.execute(stmt.order_by(level_rank, Case.tx_date.desc(), Case.total_amount.desc())
@@ -210,9 +212,10 @@ def upload_receipt(case_id: str, body: ReceiptIn, s: Session = Depends(get_sessi
     """Nộp ảnh chứng từ cho một giao dịch của hồ sơ (R01): LLM chép thông tin, code kiểm tra (src/receipt.py)."""
     import base64
     import binascii
+    import hashlib
     import uuid
 
-    from src.receipt import assess, extract_receipt
+    from src.receipt import assess, extract_receipt, reuse_check
 
     case = get_case(s, case_id)
     if body.txn_id not in case_txn_ids(s, case_id):
@@ -249,8 +252,11 @@ def upload_receipt(case_id: str, body: ReceiptIn, s: Session = Depends(get_sessi
         if isinstance(e, RuntimeError):
             raise HTTPException(503, f'Dịch vụ đọc ảnh tạm thời không dùng được: {e}')
         raise HTTPException(502, 'Không đọc được chứng từ từ ảnh này. Thử ảnh rõ hơn hoặc chụp lại.')
-    result = assess(read['fields'], {'currency': 'USD', 'amount': txn.amount, 'tx_date': txn.tx_date, 'merchant': txn.merchant})
-    payload = {'txn_id': body.txn_id, 'file': path.relative_to(RECEIPT_DIR).as_posix(), 'filename': body.filename,
+    digest = hashlib.sha256(data).hexdigest()
+    earlier = s.scalars(select(Explanation.payload).where(Explanation.kind == 'chung_tu')).all()
+    result = assess(read['fields'], {'currency': 'USD', 'amount': txn.amount, 'tx_date': txn.tx_date, 'merchant': txn.merchant},
+                    extra=[reuse_check(read['fields'], digest, body.txn_id, earlier)])
+    payload = {'txn_id': body.txn_id, 'sha256': digest, 'file': path.relative_to(RECEIPT_DIR).as_posix(), 'filename': body.filename,
                'fields': read['fields'], **result, 'latency_s': read['latency_s'], 'usage': read['usage']}
     s.add(Explanation(case_id=case.id, kind='chung_tu', model=read['model'] or '', payload=payload))
     s.add(AuditLog(case_id=case.id, user=body.user, action='kiem_tra_chung_tu',
@@ -363,7 +369,7 @@ from app.services import jobs  # noqa: E402
 
 
 class InvestigateIn(BaseModel):
-    strategy: Literal['agent', 'fixed', 'hybrid', 'evidence', 'reconcile'] = 'agent'
+    strategy: Literal['agent', 'fixed', 'hybrid', 'evidence', 'reconcile'] = 'fixed'
     user: str
     role: str = 'ke_toan'
 

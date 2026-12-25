@@ -100,7 +100,7 @@ def test_application_runs_chosen_strategy(monkeypatch, strategy):
     from app.main import InvestigateIn
     from src.agent import InvestigationAgent
 
-    assert InvestigateIn(user='kt').strategy == 'agent'
+    assert InvestigateIn(user='kt').strategy == 'fixed'      # phương án có kết quả tốt và ổn định nhất
     with pytest.raises(ValueError):
         InvestigateIn(user='kt',strategy='invalid')
     calls = []
@@ -122,3 +122,41 @@ def test_application_runs_chosen_strategy(monkeypatch, strategy):
     assert calls[0][0] is {'agent':InvestigationAgent,'fixed':InvestigationAgent,
                            'hybrid':HybridAgent,'evidence':EvidenceAgent}[strategy]
     assert len(calls[0][1].get('fixed_queries',[]))==(6 if strategy=='fixed' else 0)
+
+
+BROKEN = ['', None, '{"final_assessment": "dang', '[]']
+
+
+@pytest.mark.parametrize('broken', BROKEN)
+@pytest.mark.parametrize('name', ['hybrid', 'evidence', 'reconcile'])
+def test_unreadable_reply_is_retried_then_reported(name, broken):
+    from types import SimpleNamespace as NS
+    from src.evidence_eval import build as evidence_case
+    from src.reconciliation_agent import ReconciliationAgent
+    from tests.test_evidence import reply
+    factory = {'hybrid': HybridAgent, 'evidence': EvidenceAgent, 'reconcile': ReconciliationAgent}[name]
+    engine, level, g = evidence_case('two_credits', 0)
+    good = dict(reply(g), credit_review='Kiểm tra số tiền.')
+    if name == 'hybrid':                                           # chỉ v5 để mô hình tự chọn mã giao dịch
+        good.update(support=[g['trigger']], counter=[], counterargument='')
+
+    def run(*contents):
+        client = fake_client(*[NS(content=c, tool_calls=None) for c in contents])
+        return factory(engine, RETRIEVER, client=client).run(g['trigger'], [g['action']], level=level), client
+
+    routed = ['{"queries": []}'] if name == 'hybrid' else []       # v5 có một lượt chọn truy vấn trước khi viết
+    out, client = run(*routed, broken, json.dumps(good), json.dumps(good))
+    assert out['report']['summary'] == 'Kiểm tra' and out['usage']['llm_calls'] == 2 + len(routed)
+    assert any('bị cắt' in str(m['content']) for m in client.sent[-1]['messages'])
+    with pytest.raises(RuntimeError, match='không trả về hồ sơ hợp lệ'):
+        run(*routed, broken, broken)
+
+
+def test_broken_revision_keeps_the_first_report():
+    from src.evidence_eval import build as evidence_case
+    from tests.test_evidence import reply
+    engine, level, g = evidence_case('two_credits', 0)
+    first = dict(reply(g), credit_review='')                       # thiếu giải thích khoản hoàn: phải sửa
+    out = EvidenceAgent(engine, RETRIEVER, client=fake_client(json.dumps(first), '{"cut')).run(
+        g['trigger'], [g['action']], level=level)
+    assert out['report']['summary'] == 'Kiểm tra' and out['warnings']

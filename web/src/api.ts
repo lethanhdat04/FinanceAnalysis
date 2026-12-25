@@ -295,6 +295,9 @@ export const fmtDate = (iso: string) => {
   const [y, m, d] = iso.slice(0, 10).split('-')
   return `${d}/${m}/${y}`
 }
+// Máy chủ lưu giờ UTC và trả về không kèm múi giờ; thêm 'Z' để trình duyệt đổi sang giờ địa phương.
+export const fmtTime = (iso: string) =>
+  new Date(/(Z|[+-]\d\d:\d\d)$/.test(iso) ? iso : `${iso}Z`).toLocaleString('vi-VN')
 export const fmtMonth = (ym: string) => {
   const [y, m] = ym.split('-')
   return `Tháng ${Number(m)}/${y}`
@@ -305,10 +308,10 @@ export const caseUrl = (id: string) => `/ho-so/${enc(id)}`
 export interface AgentStep {
   step: number
   tool: string
-  label: string
+  label?: string                          // báo cáo "Lấy sẵn dữ liệu" lưu trước đây không có
   args: Record<string, unknown>
-  error: string | null
-  seconds: number
+  error?: string | null
+  seconds?: number
 }
 
 export interface AgentReport {
