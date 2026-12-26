@@ -1,0 +1,28 @@
+{
+ "n": 39,
+ "models": {
+  "claude-sonnet-5-5": 39
+ },
+ "levels": {
+  "Cảnh báo cao": 26,
+  "Cần review": 13
+ },
+ "case_rebuilt_same": {
+  "txn": 39,
+  "rule_level": 39
+ },
+ "citations": 131,
+ "citations_ok": 131,
+ "rule_hits": 64,
+ "rule_hits_covered": 64,
+ "fake_rules": 0,
+ "cases_with_warning": 5,
+ "cases_with_warning_when_generated": 5,
+ "warning_kinds": {
+  "Số liệu có thể bị ghép sai": 1,
+  "lý do quy tắc thiếu mã": 4
+ },
+ "tokens_mean": 5692,
+ "latency_median_s": 10.89,
+ "cost_mean_usd": 0.0237
+}
